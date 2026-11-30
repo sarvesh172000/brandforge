@@ -37,6 +37,15 @@ def photo_like(seed: int, side: int = SIDE) -> Image.Image:
     return Image.fromarray(np.clip(base + fine, 0, 255).astype(np.uint8)).convert("RGB")
 
 
+def slot_vocabularies(size: int) -> dict[str, list[str]]:
+    """Synthetic slot values, `size` per slot.
+
+    Zero-padded so that token-sequence matching is unambiguous: ["subject", "03"]
+    must not match ["subject", "0"].
+    """
+    return {key: [f"{key} {i:02d}" for i in range(size)] for key in ("subject", "setting", "composition", "lighting")}
+
+
 def build_kit(
     root: Path,
     brand_id: str = "a",
@@ -47,11 +56,16 @@ def build_kit(
     license_value: str = "own_photo",
     seed_offset: int = 0,
     side: int = SIDE,
+    slot_size: int = 2,
+    captions: list[str] | None = None,
 ) -> Path:
     """Write a complete, valid kit at `root/brands/<brand_id>/`. Returns its path."""
     brand_dir = root / "brands" / brand_id
     train_dir = brand_dir / "train"
     train_dir.mkdir(parents=True, exist_ok=True)
+    if captions is not None:
+        # One image per caption, so a caller passing N captions gets all N written.
+        n_images = len(captions)
 
     (brand_dir / "brand.yaml").write_text(
         yaml.safe_dump(
@@ -69,26 +83,18 @@ def build_kit(
             sort_keys=False,
         )
     )
-    (brand_dir / "prompt_slots.yaml").write_text(
-        yaml.safe_dump(
-            {
-                "subject": ["running shoe", "high-top sneaker"],
-                "setting": ["wet asphalt", "concrete stairs"],
-                "composition": ["low angle close-up", "side profile"],
-                "lighting": ["hard directional light", "overcast soft light"],
-            }
-        )
-    )
+    (brand_dir / "prompt_slots.yaml").write_text(yaml.safe_dump(slot_vocabularies(slot_size)))
 
-    names, captions, rows = [], [], []
+    names, caption_rows, rows = [], [], []
     for i in range(n_images):
         name = f"img_{i:03d}.jpg"
         photo_like(seed_offset + i, side).save(train_dir / name, "JPEG", quality=95)
         names.append(name)
-        captions.append({"file_name": name, "text": f"{trigger}, subject {i}, a setting, side profile, hard light"})
+        text = captions[i] if captions else f"{trigger}, a photographed thing, somewhere, side profile, hard light"
+        caption_rows.append({"file_name": name, "text": text})
         rows.append(f"{name},camera,{license_value},A Photographer,shot in studio,2026-09-14")
 
-    (train_dir / "metadata.jsonl").write_text("".join(json.dumps(c) + "\n" for c in captions))
+    (train_dir / "metadata.jsonl").write_text("".join(json.dumps(c) + "\n" for c in caption_rows))
     (brand_dir / "provenance.csv").write_text(
         "file_name,source,license,author,url_or_note,date_added\n" + "\n".join(rows) + "\n"
     )
@@ -106,3 +112,23 @@ def build_project(root: Path, **kit_kwargs) -> tuple[Path, Path]:
     """A one-brand project that validates clean. Returns (brands_dir, config_path)."""
     build_kit(root, "a", **kit_kwargs)
     return root / "brands", build_config(root)
+
+
+def build_prompt_project(
+    root: Path,
+    *,
+    brands: tuple[str, ...] = ("a",),
+    slot_size: int = 12,
+    n_val: int = 4,
+    n_test: int = 10,
+    captions: list[str] | None = None,
+) -> tuple[Path, Path]:
+    """A project whose vocabularies are wide enough to satisfy the headroom rule."""
+    for brand_id in brands:
+        build_kit(root, brand_id, n_images=2, slot_size=slot_size, captions=captions,
+                  trigger=f"syn{brand_id} style", seed_offset=hash(brand_id) % 1000)
+    config_path = build_config(root, brands=brands)
+    config = yaml.safe_load(config_path.read_text())
+    config["prompts"] = {"n_val": n_val, "n_test": n_test, "seeds_per_prompt": 3, "seed": 0}
+    config_path.write_text(yaml.safe_dump(config))
+    return root / "brands", config_path
