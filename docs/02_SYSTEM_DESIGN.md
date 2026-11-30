@@ -47,7 +47,7 @@ Validates: every image has a caption and a provenance row; licenses are in the a
 Template grammar per brand: `{trigger?}, {subject}, {setting}, {composition}, {lighting}`, with 15–25 options per slot drawn from the brand's domain. Generate 40 val + 200 test prompts per brand with seed 0; **reject** any prompt whose (subject, setting) pair appears in a training caption (n-gram check). Each prompt gets a fixed generation seed list `[s0, s1, s2]` (used for attempts 1–3). Base-model prompts omit the trigger; LoRA prompts include it. That difference is part of the product, so document it.
 
 ### 3.3 LoRA training
-Use diffusers' `train_text_to_image_lora_sdxl.py` (exact command in docs/06 §1) with `--train_data_dir brands/<id>` (ImageFolder + metadata.jsonl). Checkpoints at 500/1000/1500 steps. **Selection:** generate the 40 val prompts × 1 seed with each checkpoint; pick the highest composite pass rate whose CLIPScore stays within 3% of base; ties go to the earlier checkpoint (less overfitting).
+Use diffusers' `train_text_to_image_lora_sdxl.py` (exact command in docs/06 §1) with `--train_data_dir brands/<id>/train` (ImageFolder + metadata.jsonl; the flag points at the folder that holds the images and `metadata.jsonl`, never at `brands/<id>`, or the loader would see `brand.yaml` and `provenance.csv`). Checkpoints at 500/1000/1500 steps. **Selection:** generate the 40 val prompts × 1 seed with each checkpoint; pick the highest composite pass rate whose CLIPScore stays within 3% of base; ties go to the earlier checkpoint (less overfitting).
 
 ### 3.4 Generator (`gen/pipeline.py`)
 - Loads SDXL fp16 + fp16-fix VAE once; loads brand LoRAs as named adapters (`brand_a`, `brand_b`) and optionally `lcm`.
