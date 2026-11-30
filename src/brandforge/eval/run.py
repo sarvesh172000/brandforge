@@ -80,8 +80,6 @@ def score_set(
     )
     de_threshold = float(eval_cfg.get("palette_de_threshold", 20.0))
 
-    base_median = params.clipscore_base_median if params else None
-
     rows = []
     for i, car in enumerate(cars):
         kit = kits[car.brand]
@@ -100,27 +98,54 @@ def score_set(
         row.update(style_scores(embeddings[i], centroids, car.brand))
         row.update(ocr(images[i]).as_row())
         row.update(nsfw(images[i]).as_row())
-        row["clipscore_norm"] = (
-            float(normalize(row["clipscore"], base_median)) if base_median else np.nan
-        )
-        if params is not None and np.isfinite(row["clipscore_norm"]):
-            verdict = decide(
-                palette=row["palette"],
-                style=row["style"],
-                clipscore_norm=row["clipscore_norm"],
-                text_ok=row["text_ok"],
-                safe_ok=row["safe_ok"],
-                params=params,
-            )
-            verdict["fail_reasons"] = ",".join(verdict["fail_reasons"])
-            row.update(verdict)
-        else:
-            row.update({"composite": np.nan, "above_threshold": None, "passed": None, "fail_reasons": None})
         rows.append(row)
 
     for im in images:
         im.close()
-    return pd.DataFrame(rows)
+    return apply_params(pd.DataFrame(rows), params)
+
+
+DECISION_COLUMNS = ("clipscore_norm", "composite", "above_threshold", "passed", "fail_reasons")
+
+
+def apply_params(df: pd.DataFrame, params: EvaluatorParams | None) -> pd.DataFrame:
+    """Fill `clipscore_norm` and the pass/fail decision from frozen params.
+
+    Kept separate from signal scoring because calibration (T08) re-decides a
+    set that was already scored before the threshold existed -- no models, no
+    GPU, and provably the same rule as the one `score_set` applies, because it
+    is this function in both cases.
+
+    With no params, or before a base median exists, the signals stand and the
+    decision is absent rather than computed against a made-up threshold.
+    """
+    df = df.copy()
+    base_median = params.clipscore_base_median if params is not None else None
+    if params is None or not base_median:
+        return df.assign(**{c: (np.nan if c in ("clipscore_norm", "composite") else None)
+                            for c in DECISION_COLUMNS})
+
+    df["clipscore_norm"] = normalize(df["clipscore"].to_numpy(dtype=float), float(base_median))
+    verdicts = []
+    for row in df.itertuples(index=False):
+        if not np.isfinite(row.clipscore_norm):
+            verdicts.append(
+                {"composite": np.nan, "above_threshold": None, "passed": None, "fail_reasons": None}
+            )
+            continue
+        verdict = decide(
+            palette=row.palette,
+            style=row.style,
+            clipscore_norm=row.clipscore_norm,
+            text_ok=row.text_ok,
+            safe_ok=row.safe_ok,
+            params=params,
+        )
+        verdict["fail_reasons"] = ",".join(verdict["fail_reasons"])
+        verdicts.append(verdict)
+    for column in DECISION_COLUMNS[1:]:
+        df[column] = [v[column] for v in verdicts]
+    return df
 
 
 def aggregate(df: pd.DataFrame) -> dict:

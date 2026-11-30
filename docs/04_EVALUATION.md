@@ -52,6 +52,13 @@ Report both prominently. Expect Firefly interviewers to probe exactly this.
 3. Save `evaluator_params.json` (w, τ, feature means/stds, git commit). From then on, the code loads these params read-only.
 4. On the 60 **heldout** images: report ρ (score vs mean rating), AUROC, precision/recall at τ.
 
+How this is implemented (`brandforge.eval.calibrate`):
+- **The split is enforced, not trusted.** `RatingTable` counts reads of each half, and `calibrate()` refuses to write the params file if anything read heldout before freezing. `fit_params()` separately rejects any frame that is not entirely calib. Without a runtime check, hard rule 4 is a sentence nothing enforces — and the circularity in §3 is the first thing an interviewer probes.
+- **τ is chosen on the deployed rule**, `text_ok ∧ safe_ok ∧ score ≥ τ`, not on the score alone. Tuning τ against the score in isolation pushes it up to catch images the gates already reject, leaving the shipped threshold stricter than it ever needed to be.
+- **`clipscore_base_median` is a fitted parameter**, so it comes from the base images in the **calib** half, never from the test G0 set.
+- **Calibration needs no models and no GPU.** It reads the `runs/scores_<set>.parquet` tables `make score` already wrote and re-decides from the stored signals, through the same `apply_params()` the scorer uses — so the two can't drift.
+- **CLIPScore ratio is a ratio of means**, not a mean of ratios, resampled in pairs. The claim is "within x% of base over the set"; the two differ whenever base scores vary.
+
 ## 6. README results table
 | Brand | Pass rate base → LoRA (Δ, 95% CI) | CLIPScore ratio | Loop accept ≤3 | GPU-s / accepted | Human publishable (accepted) | LCM speedup / Δpass | Leakage |
 |---|---|---|---|---|---|---|---|

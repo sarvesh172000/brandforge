@@ -96,6 +96,55 @@ def paired_bootstrap_diff(
     }
 
 
+def spearman_ci(
+    x: Sequence[float],
+    y: Sequence[float],
+    n_resamples: int = 5_000,
+    alpha: float = 0.05,
+    seed: int = 0,
+) -> dict:
+    """Spearman rho with a bootstrap CI over paired observations (docs/04 §4).
+
+    Resamples *items*, not ranks: the agreement number has to carry the
+    uncertainty of having rated 60 images rather than 600. A resample that
+    draws a constant column has no rank correlation and is dropped rather than
+    counted as zero, which would bias the interval toward 0.
+    """
+    from scipy.stats import spearmanr
+
+    a = np.asarray(x, dtype=float)
+    b = np.asarray(y, dtype=float)
+    if a.shape != b.shape:
+        raise ValueError("spearman_ci needs paired inputs of the same shape")
+    if a.size < 3:
+        raise ValueError(f"spearman_ci needs at least 3 pairs, got {a.size}")
+    if np.all(a == a[0]) or np.all(b == b[0]):
+        raise ValueError(
+            "spearman_ci needs variation in both inputs; one of them is constant, so no "
+            "rank correlation is defined"
+        )
+
+    point = float(spearmanr(a, b).statistic)
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, a.size, size=(n_resamples, a.size))
+    rhos = []
+    for row in idx:
+        xa, yb = a[row], b[row]
+        if np.all(xa == xa[0]) or np.all(yb == yb[0]):
+            continue
+        rhos.append(spearmanr(xa, yb).statistic)
+    rhos = np.asarray([r for r in rhos if np.isfinite(r)], dtype=float)
+    if rhos.size == 0:
+        raise ValueError("every bootstrap resample was degenerate; too few distinct values")
+    return {
+        "point": point,
+        "low": float(np.quantile(rhos, alpha / 2)),
+        "high": float(np.quantile(rhos, 1 - alpha / 2)),
+        "n": int(a.size),
+        "n_resamples": int(rhos.size),
+    }
+
+
 def pass_at_k(n: int, c: int, k: int) -> float:
     """Unbiased pass@k (Chen et al., 2021): n samples drawn, c correct."""
     if k > n:

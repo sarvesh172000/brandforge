@@ -74,3 +74,52 @@ def test_write_result_emits_valid_json_for_undefined_metrics(tmp_path):
     assert metrics["huge"] is None
     assert metrics["nested"]["also_nan"] is None
     assert metrics["listed"] == [1.0, None]
+
+
+def test_spearman_matches_the_hand_computed_rho():
+    """Ranks are 1..5 in both, d = [0, -1, +1, 0, 0], so sum d^2 = 2 and
+
+        rho = 1 - 6*sum(d^2) / (n(n^2-1)) = 1 - 12/120 = 0.9
+    """
+    from brandforge.common.stats import spearman_ci
+
+    ci = spearman_ci([1, 2, 3, 4, 5], [1, 3, 2, 4, 5], n_resamples=500)
+
+    assert ci["point"] == pytest.approx(0.9)
+    assert ci["n"] == 5
+    assert ci["low"] <= ci["point"] <= ci["high"]
+
+
+def test_spearman_is_rank_based_not_linear():
+    """A monotone but curved relationship is rho = 1; Pearson would not be."""
+    from brandforge.common.stats import spearman_ci
+
+    x = [1, 2, 3, 4, 5, 6]
+    assert spearman_ci(x, [v**3 for v in x], n_resamples=200)["point"] == pytest.approx(1.0)
+    assert spearman_ci(x, [-(v**3) for v in x], n_resamples=200)["point"] == pytest.approx(-1.0)
+
+
+def test_the_spearman_interval_narrows_with_more_pairs():
+    """The CI has to carry the uncertainty of the sample size, not just the point."""
+    import numpy as np
+
+    from brandforge.common.stats import spearman_ci
+
+    rng = np.random.default_rng(0)
+    big = rng.normal(size=400)
+    small = big[:40]
+    wide = spearman_ci(small, 0.6 * small + rng.normal(size=40), n_resamples=800)
+    narrow = spearman_ci(big, 0.6 * big + rng.normal(size=400), n_resamples=800)
+
+    assert (narrow["high"] - narrow["low"]) < (wide["high"] - wide["low"])
+
+
+def test_spearman_refuses_unusable_input():
+    from brandforge.common.stats import spearman_ci
+
+    with pytest.raises(ValueError, match="same shape"):
+        spearman_ci([1, 2, 3], [1, 2])
+    with pytest.raises(ValueError, match="at least 3 pairs"):
+        spearman_ci([1, 2], [1, 2])
+    with pytest.raises(ValueError, match="one of them is constant"):
+        spearman_ci([1, 1, 1, 1], [1, 2, 3, 4])

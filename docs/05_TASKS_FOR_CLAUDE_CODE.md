@@ -39,6 +39,7 @@ Also write_result("kit_stats", {images_per_brand: {...}, images_per_brand_min, l
 ### T08: Calibration + agreement + LoRA vs base
 > Implement scripts/calibrate.py per docs/04 §5: fit w and τ on calib only, freeze them to results/evaluator_params.json, report agreement on heldout (Spearman with bootstrap CI, AUROC, P/R at τ) and Krippendorff's α → results/evaluator_agreement.json. Then score G0/G1 test sets with the frozen params and write lora_vs_base_{a,b}.json (paired pass-rate diff, CLIPScore ratio, signal means) plus lora_vs_base_macro.json (prompts from both brands pooled; keys pass_base, pass_lora, pass_diff, clip_ratio_drop_pct).
 **Done:** all files exist; code asserts that calibration read no heldout rows.
+**Order:** `make score` (fills `runs/scores_*.parquet`, including the six rating-set directories) -> collect ratings with `make rating-app` -> `make calibrate`, which fits, freezes, reports agreement and then writes the LoRA-vs-base files. Re-run `make score` afterwards so `results/scores_<set>.json` carries the pass rate at the frozen threshold.
 
 ### T09: Loop + leakage (GPU)
 > Implement loop/regenerate.py per design §3.7 and run it on all test prompts per brand. Write loop_{a,b}.json (acceptance by attempt, GPU-s and $ per accepted with CI, fail-reason counts) and loop_macro.json (both brands pooled; keys accept_within_3, gpu_s_per_accepted). Implement leakage per docs/04 §2 → leakage.json (keys leakage_a, leakage_b, leakage_macro).
