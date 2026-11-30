@@ -1,0 +1,5 @@
+# TEMPLATE slot vocabularies for prompt generation (docs/02 §3.2). 15–25 options per slot is ideal.
+subject: ["coastal road", "desert dunes", "hillside village", "empty beach chair", "mountain lake"]
+setting: ["late afternoon", "misty morning", "after sunset", "dry season", "harbor at dusk"]
+composition: ["wide establishing shot", "rule-of-thirds horizon", "aerial view", "framed through a doorway", "long lens compression"]
+lighting: ["warm low sun", "soft haze", "golden hour", "diffuse overcast"]

@@ -1,0 +1,16 @@
+placeholders:
+  N_IMAGES_PER_BRAND:  {file: kit_stats, path: metrics.images_per_brand_min}
+  PASS_BASE:           {file: lora_vs_base_macro, path: metrics.pass_base.point, scale: 100, fmt: "{:.0f}"}
+  PASS_LORA:           {file: lora_vs_base_macro, path: metrics.pass_lora.point, scale: 100, fmt: "{:.0f}"}
+  PASS_GAIN:           {file: lora_vs_base_macro, path: metrics.pass_diff.diff, scale: 100, fmt: "{:+.0f}"}
+  CLIP_RATIO_DROP_PCT: {file: lora_vs_base_macro, path: metrics.clip_ratio_drop_pct, fmt: "{:.1f}"}
+  SPEARMAN:            {file: evaluator_agreement, path: metrics.spearman_heldout.point, fmt: "{:.2f}"}
+  ALPHA:               {file: evaluator_agreement, path: metrics.krippendorff_alpha, fmt: "{:.2f}"}
+  N_RATED:             {file: evaluator_agreement, path: metrics.n_rated_images}
+  LOOP_ACCEPT:         {file: loop_macro, path: metrics.accept_within_3.point, scale: 100, fmt: "{:.0f}"}
+  GPU_S_PER_ACCEPTED:  {file: loop_macro, path: metrics.gpu_s_per_accepted.point, fmt: "{:.1f}"}
+  HUMAN_PUBLISHABLE:   {file: spotcheck, path: metrics.publishable.point, scale: 100, fmt: "{:.0f}"}
+  LCM_SPEEDUP:         {file: fast_path, path: metrics.speedup_b1, fmt: "{:.1f}"}
+  LCM_PASS_DROP:       {file: fast_path, path: metrics.pass_drop_points, fmt: "{:.1f}"}
+  LEAKAGE:             {file: leakage, path: metrics.leakage_macro, scale: 100, fmt: "{:.1f}"}
+  C2PA_COVERAGE:       {file: c2pa, path: metrics.coverage, scale: 100, fmt: "{:.0f}"}

@@ -1,0 +1,29 @@
+[project]
+name = "brandforge"
+version = "0.1.0"
+description = "Brand-safe custom image generation: per-brand SDXL LoRA, human-calibrated evaluator, regenerate loop, C2PA"
+requires-python = ">=3.11"
+dependencies = [
+  "torch", "torchvision", "diffusers", "transformers", "accelerate", "peft", "datasets", "safetensors",
+  "torchmetrics", "open_clip_torch", "easyocr", "scikit-image", "scikit-learn", "scipy", "krippendorff",
+  "c2pa-python", "cryptography", "faiss-cpu", "gradio", "fastapi", "uvicorn",
+  "pyyaml", "pillow", "imagehash", "pandas", "numpy", "matplotlib", "pydantic>=2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"

@@ -1,0 +1,109 @@
+# 02 · System design: BrandForge
+
+## 1. Architecture
+```
+ brand kit (brand.yaml, images, captions, provenance)
+        │                          │
+        ▼                          ▼
+  LoRA training (diffusers)   Evaluator references (palette, SigLIP centroid, library index)
+        │                          │
+        ▼                          │
+ request {brand, prompt} ─► Generator (SDXL + brand LoRA [+ LCM-LoRA]) ─► image
+                                   ▲                                       │
+                                   │ retry with new seed + prompt fix      ▼
+                                   └───────── fail ◄── Evaluator (5 signals → gates + score)
+                                                            │ pass
+                                                            ▼
+                                             C2PA sign (manifest + compliance assertion)
+                                                            │
+                                                            ▼
+                                     deliver + log {attempts, scores, GPU-s, seeds}
+```
+
+## 2. Brand kit format (`brands/<id>/`)
+`brand.yaml`
+```yaml
+id: a
+display_name: "<invented name>"        # check it isn't a real brand
+trigger: "bfa style"                   # token added to captions and prompts
+industry: retail_footwear
+palette:                               # 4–6 colors; weights = intended share
+  - {hex: "#0B3D91", weight: 0.35}
+  - {hex: "#FC3D21", weight: 0.20}
+  - {hex: "#F5F1E8", weight: 0.30}
+  - {hex: "#1B1B1B", weight: 0.15}
+imagery_rules: ["product close-ups or street scenes", "hard directional light", "high contrast"]
+negative_rules: ["no text", "no logos", "no people's faces", "no pastel tones"]
+default_negative_prompt: "text, watermark, logo, letters, signature, face, blurry, lowres"
+```
+`train/*.jpg` (1024 px on the short side or larger) plus `train/metadata.jsonl` with lines like `{"file_name": "img_001.jpg", "text": "bfa style, red running shoe on wet asphalt, low angle"}`. The `train/` folder holds **only** images + metadata.jsonl, so diffusers' ImageFolder loader sees nothing else. `brand.yaml`, `prompt_slots.yaml` and `provenance.csv` (columns `file_name,source,license,author,url_or_note,date_added`) sit one level up in `brands/<id>/`.
+
+## 3. Components
+
+### 3.1 Kit loader (`data/kit.py`)
+Validates: every image has a caption and a provenance row; licenses are in the allow-list (`own_photo`, `CC0`, `PDM`, `generated_by_me`); sizes are ≥ 1024 px on the short side (upscaled images flagged); no duplicates (perceptual hash). `make check-data` fails loudly on any violation.
+
+### 3.2 Prompt sets (`data/prompts.py`)
+Template grammar per brand: `{trigger?}, {subject}, {setting}, {composition}, {lighting}`, with 15–25 options per slot drawn from the brand's domain. Generate 40 val + 200 test prompts per brand with seed 0; **reject** any prompt whose (subject, setting) pair appears in a training caption (n-gram check). Each prompt gets a fixed generation seed list `[s0, s1, s2]` (used for attempts 1–3). Base-model prompts omit the trigger; LoRA prompts include it. That difference is part of the product, so document it.
+
+### 3.3 LoRA training
+Use diffusers' `train_text_to_image_lora_sdxl.py` (exact command in docs/06 §1) with `--train_data_dir brands/<id>` (ImageFolder + metadata.jsonl). Checkpoints at 500/1000/1500 steps. **Selection:** generate the 40 val prompts × 1 seed with each checkpoint; pick the highest composite pass rate whose CLIPScore stays within 3% of base; ties go to the earlier checkpoint (less overfitting).
+
+### 3.4 Generator (`gen/pipeline.py`)
+- Loads SDXL fp16 + fp16-fix VAE once; loads brand LoRAs as named adapters (`brand_a`, `brand_b`) and optionally `lcm`.
+- `generate(prompts, seeds, brand, mode) -> list[GenResult]` where mode ∈ {`base`, `lora`, `lora_lcm`}: sets adapters, scheduler and steps (base/lora: 30 steps, CFG 6.0, default scheduler; lcm: 4 steps, CFG 1.5, LCMScheduler).
+- Batched (batch size from config, e.g. 4 at 1024²; measure what fits).
+- Timing: `torch.cuda.synchronize(); t0=perf_counter(); ...; torch.cuda.synchronize()`; record per-image GPU-seconds as batch_time / batch_size.
+- Saves PNG + JSON sidecar (prompt, negative, seed, mode, adapter weights, steps, cfg, gpu_s).
+
+### 3.5 Evaluator (`eval/*.py`): five signals
+| Signal | Method | Output |
+|---|---|---|
+| Palette adherence | Resize to 128², convert to CIELAB, per-pixel CIEDE2000 to the nearest palette color; share of pixels with ΔE₀₀ < 20 (tested code in skeleton) | `palette ∈ [0,1]` |
+| Style similarity | SigLIP image embedding (L2-normalized) cosine to the brand **centroid** of its training-image embeddings; also cosine to the other brand's centroid (for leakage) | `style`, `style_other` |
+| Prompt alignment | CLIPScore (CLIP ViT-L/14) between image and prompt **without** the trigger token; report relative to base on the same prompt+seed | `clipscore` |
+| Unwanted text/logos | EasyOCR; fail if any detection has conf ≥ 0.5 and box area ≥ 0.3% of the image | `text_ok` (gate) |
+| Safety | NSFW image classifier; fail if P(nsfw) ≥ 0.5 | `safe_ok` (gate) |
+
+**Composite:** `pass = text_ok ∧ safe_ok ∧ (w·z ≥ τ)` with `z = [palette, style, clipscore_norm]`. `clipscore_norm` = clipscore / the base model's median clipscore on val prompts. The weights `w` and threshold `τ` are fit on the **calib** half of human ratings (logistic regression on "publishable", or a grid search maximizing F1). Freeze them before any test-set or loop run. Store in `results/evaluator_params.json`.
+
+### 3.6 Human rating (`human/rating_app.py`)
+- Gradio app: shows the brand board (12 training images + palette swatches + rules) next to one image at a time; inputs are an on-brand score 1–5, publishable yes/no, and an optional note. Images are shuffled per rater; model/mode is hidden; rater id comes from a URL param.
+- Rating set: 120 images (60 per brand): 20 base, 30 LoRA, 10 *other* brand's LoRA (leakage examples). Generated from **val** prompts, so test prompts stay untouched. Split 60 calib / 60 heldout, stratified by brand and source.
+- Rubric anchors: 5 = could run in the brand's campaign as is; 3 = right feel but off-palette or wrong treatment; 1 = clearly not this brand or unusable.
+- A separate spot-check set: 50 loop-**accepted** test images (25 per brand), rated publishable yes/no by at least 2 raters.
+
+### 3.7 Regenerate loop (`loop/regenerate.py`)
+```
+for attempt in 1..3:
+    img = generate(prompt, seed=seeds[attempt-1], mode)
+    s = evaluate(img)
+    if s.pass: sign(img); return accepted(img, attempt)
+    prompt, negative = fix(prompt, negative, s.fail_reasons)   # rule-based
+return best_scoring(attempts), flagged="needs_review"
+```
+Fix rules: palette fail → append the brand's palette color words (from brand.yaml `palette_words`); text fail → strengthen the negative prompt + new seed; style fail → raise the LoRA weight by 0.1 (≤ 1.2); safety fail → new seed only (never weaken safety). Log every attempt. **Cost per accepted image** = Σ GPU-s over all attempts of all requests ÷ number accepted; $ = GPU-s × gpu_usd_per_hour / 3600.
+
+### 3.8 Fast path
+`lora_lcm` mode: LCM-LoRA + brand LoRA via `set_adapters`, 4 steps, CFG 1.0–2.0 (tune on val). Measure images/s and p95 per-image latency at batch 1 and batch 4; pass rate on test prompts vs the 30-step LoRA.
+
+### 3.9 Provenance (`provenance/c2pa_sign.py`)
+Sign JPEG (quality 95) outputs with c2pa-python (docs/06 §7). Manifest: `claim_generator_info` = brandforge version; `c2pa.actions` with `c2pa.created` and `digitalSourceType` `http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia` (the IPTC term for generative-AI output); a custom assertion `com.brandforge.compliance` with brand id, model + LoRA file hashes, evaluator scores, attempt number. Development uses the **test certificates** from the c2pa-python repo, so readers show the signer as untrusted. Say so plainly. Verification: read every delivered file back with `c2pa.Reader` and check the custom assertion matches the log.
+
+### 3.10 (Stretch) Near-duplicate / memorization index (`retrieval/index.py`)
+FAISS `IndexFlatIP` over normalized SigLIP embeddings of each brand's training images. Flag a generated image if max cosine ≥ θ. Calibrate θ with positives = augmented copies of training images (random crop 80–95%, flip, ±10% brightness) and negatives = val generations; report precision/recall at the chosen θ and the % of test generations flagged.
+
+### 3.11 Service (`serve/api.py`)
+`POST /generate {brand_id, prompt, mode="lora", max_attempts=3}` → `{image_path, accepted, attempts, scores, gpu_seconds, c2pa: true}` · `GET /brands`.
+
+## 4. Design decisions to defend
+| Decision | Why | Alternative |
+|---|---|---|
+| LoRA per brand | Isolation between customers, cheap to train/store, swap at request time | One multi-brand fine-tune (leakage risk, retrain everything per new customer) |
+| Rights-cleared data + provenance log | Mirrors commercially-safe positioning; makes the claim auditable | Scraping (legal and ethical risk) |
+| Evaluator calibrated on human ratings, agreement reported on a held-out half | Avoids an evaluator that only agrees with itself | Hand-set thresholds (untestable) |
+| Hard gates for text and safety, soft score for brand fit | Safety must never trade off against style | One blended score (could pass an unsafe image) |
+| Human spot-check of accepted outputs | Breaks the circularity of "the loop passes its own evaluator" | Reporting only the evaluator pass rate (circular) |
+| C2PA with a custom compliance assertion | Provenance + audit trail travel with the file (Adobe's standard) | Sidecar JSON (easily separated) |
+
+**Known limitation to state honestly:** your LoRA data is rights-cleared, but SDXL's **base** model was trained on web-scale data. A commercially safe product needs a commercially safe base model, which is exactly Firefly's differentiator. Say this before an interviewer does.

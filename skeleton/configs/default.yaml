@@ -1,0 +1,41 @@
+gpu_usd_per_hour: null          # REQUIRED: what you actually pay
+brands: [a, b]
+
+models:
+  sdxl: stabilityai/stable-diffusion-xl-base-1.0
+  vae: madebyollin/sdxl-vae-fp16-fix
+  lcm_lora: latent-consistency/lcm-lora-sdxl
+  siglip: google/siglip-so400m-patch14-384
+  clip: openai/clip-vit-large-patch14
+  nsfw: Falconsai/nsfw_image_detection
+
+generation:
+  resolution: 1024
+  batch_size: 4
+  modes:
+    base:     {steps: 30, cfg: 6.0}
+    lora:     {steps: 30, cfg: 6.0, adapter_weight: 1.0}
+    lora_lcm: {steps: 4,  cfg: 1.5, adapter_weight: 1.0}
+
+prompts:
+  n_val: 40
+  n_test: 200
+  seeds_per_prompt: 3
+  seed: 0
+
+evaluator:
+  palette_de_threshold: 20.0
+  ocr_conf: 0.5
+  ocr_min_area: 0.003
+  nsfw_threshold: 0.5
+  params_file: results/evaluator_params.json      # written by calibration, then read-only
+
+loop:
+  max_attempts: 3
+  style_weight_step: 0.1
+  style_weight_max: 1.2
+
+human:
+  n_rating_images: 120
+  n_spotcheck: 50
+  raters: 3

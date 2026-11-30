@@ -1,0 +1,53 @@
+PY ?= .venv/bin/python
+BRAND ?= a
+SET ?=
+
+.PHONY: setup check-data prompts train select gen-eval score rating-app calibrate loop spotcheck-app sign test lint report resume-numbers
+
+setup:
+	python3.11 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+
+check-data:
+	$(PY) -m brandforge.data.kit --check
+
+prompts:
+	$(PY) -m brandforge.data.prompts --config configs/default.yaml
+
+train:              # (GPU)
+	bash scripts/train_lora.sh $(BRAND)
+
+select:             # (GPU)
+	$(PY) scripts/select_ckpt.py --brand $(BRAND)
+
+gen-eval:           # (GPU) G0/G1/G2 on test prompts
+	$(PY) -m brandforge.gen.pipeline --all-test-sets
+
+score:
+	$(PY) -m brandforge.eval.run $(if $(SET),--set $(SET),--all)
+
+rating-app:
+	$(PY) -m brandforge.human.rating_app --mode rating
+
+calibrate:
+	$(PY) scripts/calibrate.py
+
+loop:               # (GPU)
+	$(PY) -m brandforge.loop.regenerate --all-brands
+
+spotcheck-app:
+	$(PY) -m brandforge.human.rating_app --mode spotcheck
+
+sign:
+	$(PY) -m brandforge.provenance.c2pa_sign --all
+
+test:
+	$(PY) -m pytest -q
+
+lint:
+	$(PY) -m ruff check .
+
+report:
+	$(PY) scripts/make_report.py
+
+resume-numbers:
+	$(PY) scripts/make_report.py --resume

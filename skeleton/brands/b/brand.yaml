@@ -1,0 +1,14 @@
+# TEMPLATE: replace every value. The brand must be fictional (check the name isn't a real brand).
+id: b
+display_name: "CHANGE-ME"
+trigger: "bfb style"
+industry: travel
+palette:
+  - {hex: "#E8A33D", weight: 0.30}
+  - {hex: "#C2573A", weight: 0.20}
+  - {hex: "#EBD9B4", weight: 0.30}
+  - {hex: "#2E6F73", weight: 0.20}
+palette_words: ["warm amber", "terracotta", "sand", "deep teal"]
+imagery_rules: ["wide landscapes or quiet architecture", "warm low sun", "soft haze", "lots of negative space"]
+negative_rules: ["no text", "no logos", "no faces", "no neon", "no harsh flash"]
+default_negative_prompt: "text, watermark, logo, letters, signature, face, neon, blurry, lowres"

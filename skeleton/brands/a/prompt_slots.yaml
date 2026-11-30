@@ -1,0 +1,5 @@
+# TEMPLATE slot vocabularies for prompt generation (docs/02 §3.2). 15–25 options per slot is ideal.
+subject: ["running shoe", "high-top sneaker", "trail shoe", "pair of sneakers on a bench", "shoe box and laces"]
+setting: ["wet asphalt at night", "concrete stairs", "basketball court", "train platform", "rooftop at dawn"]
+composition: ["low angle close-up", "top-down flat lay", "side profile", "three-quarter view", "macro detail"]
+lighting: ["hard directional light", "neon reflections", "overcast soft light", "golden hour backlight"]

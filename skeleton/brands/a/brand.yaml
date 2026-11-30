@@ -1,0 +1,14 @@
+# TEMPLATE: replace every value. The brand must be fictional (check the name isn't a real brand).
+id: a
+display_name: "CHANGE-ME"
+trigger: "bfa style"
+industry: retail_footwear
+palette:
+  - {hex: "#0B3D91", weight: 0.35}
+  - {hex: "#FC3D21", weight: 0.20}
+  - {hex: "#F5F1E8", weight: 0.30}
+  - {hex: "#1B1B1B", weight: 0.15}
+palette_words: ["deep navy", "signal red", "cream", "black"]   # appended to prompts on palette failure
+imagery_rules: ["product close-ups or street scenes", "hard directional light", "high contrast"]
+negative_rules: ["no text", "no logos", "no faces", "no pastel tones"]
+default_negative_prompt: "text, watermark, logo, letters, signature, face, blurry, lowres"

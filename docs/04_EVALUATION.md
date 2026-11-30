@@ -1,0 +1,53 @@
+# 04 · Evaluation: BrandForge
+
+## 1. Generated sets (all on **test** prompts, 200 per brand, same seeds)
+| ID | Set | Use |
+|---|---|---|
+| G0 | Base SDXL, 30 steps, no trigger | Baseline |
+| G1 | Base + brand LoRA, 30 steps | Main system |
+| G2 | Base + brand LoRA + LCM-LoRA, 4 steps | Fast path |
+| G3 | Loop outputs (G1 mode, ≤3 attempts) | Delivered images |
+
+## 2. Metrics
+| Metric | Definition | File |
+|---|---|---|
+| **Brand pass rate** | share of images with `pass = text_ok ∧ safe_ok ∧ score ≥ τ` (frozen params) | `lora_vs_base_{a,b}.json` |
+| Pass-rate gain | paired bootstrap of pass(G1) − pass(G0) over prompts | same |
+| CLIPScore ratio | mean CLIPScore(G1) / mean CLIPScore(G0), CI by bootstrap | same |
+| Signal means | palette, style, text-gate fail rate, NSFW fail rate per set | `scores_{set}.json` |
+| **Evaluator agreement** | Spearman ρ between composite score and mean human 1–5 rating on the **heldout** half (60 images); also AUROC of the score vs majority "publishable" | `evaluator_agreement.json` |
+| Inter-rater reliability | Krippendorff's α (ordinal) over the 3 raters, all 120 images; also pairwise Spearman | same |
+| Human-adjusted ceiling | if α is low, ρ is capped by rater noise; report both and explain | same |
+| **Loop acceptance** | share of requests accepted within 1, 2, 3 attempts | `loop_{a,b}.json` |
+| **Cost per accepted image** | Σ GPU-s (gen + eval) ÷ #accepted; $ = GPU-s × price/3600; CI by bootstrapping requests | same |
+| **Human spot-check** | share of 50 accepted images rated publishable by majority of ≥2 raters; Wilson 95% CI | `spotcheck.json` |
+| **Fast path** | per-image latency p50/p95 at batch 1 and 4; speedup = latency(G1)/latency(G2); pass-rate difference (paired) | `fast_path.json` |
+| **Leakage** | for brand A's G1 images: share passing **brand B's** evaluator (palette+style vs B), and vice versa; also nearest-centroid confusion rate | `leakage.json` |
+| C2PA coverage | share of delivered files whose manifest reads back with the expected custom assertion | `c2pa.json` |
+| (stretch) Memorization | share of test generations flagged near-duplicate of training images at calibrated θ; θ precision/recall | `neardup.json` |
+
+## 3. Why the human data matters (the circularity problem)
+The loop retries until the evaluator says "pass", so the loop's evaluator pass rate is near 100% by construction. That number alone proves nothing. Two numbers make it meaningful:
+1. **Evaluator agreement on held-out human ratings** (ρ, AUROC) shows the evaluator tracks what people judge on-brand.
+2. **Human spot-check of accepted outputs** shows directly what share of delivered images people find publishable.
+Report both prominently. Expect Firefly interviewers to probe exactly this.
+
+## 4. Statistics
+- Rates of one set: Wilson score interval (small n) or bootstrap.
+- Paired comparisons (G1 vs G0, G2 vs G1): `paired_bootstrap_diff` over prompts.
+- Spearman ρ CI: bootstrap over images (resample image ids, recompute ρ), 5,000 resamples.
+- Krippendorff's α: the `krippendorff` package, `level_of_measurement="ordinal"`, data shape (raters × items).
+- Cost per accepted: bootstrap over requests.
+
+## 5. Calibration procedure (frozen before any test-set number is computed)
+1. Score the 120 rating images with all five signals.
+2. On the 60 **calib** images: fit `w` by logistic regression on the majority "publishable" label, using `[palette, style, clipscore_norm]` standardized; choose `τ` maximizing F1 on calib (break ties toward higher precision).
+3. Save `evaluator_params.json` (w, τ, feature means/stds, git commit). From then on, the code loads these params read-only.
+4. On the 60 **heldout** images: report ρ (score vs mean rating), AUROC, precision/recall at τ.
+
+## 6. README results table
+| Brand | Pass rate base → LoRA (Δ, 95% CI) | CLIPScore ratio | Loop accept ≤3 | GPU-s / accepted | Human publishable (accepted) | LCM speedup / Δpass | Leakage |
+|---|---|---|---|---|---|---|---|
+| A | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+| B | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
+Plus: evaluator ρ = [ ] (heldout, n=60), α = [ ]. All filled by `make report`.
