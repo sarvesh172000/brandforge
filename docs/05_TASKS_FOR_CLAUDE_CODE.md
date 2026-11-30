@@ -9,7 +9,7 @@ Paste one prompt at a time; review the diff; run the done-check; commit.
 ### T01: Brand kit loader + validation
 > Implement data/kit.py and `make check-data` per design §2 and §3.1: brand.yaml schema (pydantic), caption/provenance completeness, license allow-list, min resolution, perceptual-hash duplicate detection (imagehash), and that `brands/<id>/train/` exists and contains nothing but images and `metadata.jsonl` (docs/02 §2). Exit non-zero with a clear report on any violation. Tests use a tiny synthetic kit in tests/fixtures.
 Also write_result("kit_stats", {images_per_brand: {...}, images_per_brand_min, license_counts}).
-**Done:** both real kits pass; a fixture with a missing provenance row fails; results/kit_stats.json exists.
+**Done:** both real kits pass; fixtures each fail on their own violation (missing provenance row, `CHANGE-ME` display_name, null gpu_usd_per_hour, stray file in train/); results/kit_stats.json exists.
 
 ### T02: Prompt sets
 > Implement data/prompts.py per design §3.2: slot vocabularies in brands/<id>/prompt_slots.yaml, seeded generation of 40 val + 200 test prompts per brand, overlap rejection against training captions, 3 fixed seeds per prompt. Write prompts/{val,test}_{a,b}.jsonl.

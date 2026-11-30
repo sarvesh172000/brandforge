@@ -1,4 +1,5 @@
-gpu_usd_per_hour: null          # REQUIRED: what you actually pay
+gpu_usd_per_hour: null          # REQUIRED: what you actually pay. `make check-data` fails while
+                                # this is null (B5 reports $ per accepted image).
 brands: [a, b]
 
 models:
