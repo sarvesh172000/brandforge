@@ -79,3 +79,98 @@ class StubClassifier:
 def box(x0: float, y0: float, x1: float, y1: float):
     """An EasyOCR-shaped quadrilateral."""
     return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
+class StubScheduler:
+    """Stands in for a diffusers scheduler; only `.config` is ever touched."""
+
+    def __init__(self, name: str = "default") -> None:
+        self.name = name
+        self.config = {"scheduler": name}
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"StubScheduler({self.name!r})"
+
+
+class StubPipe:
+    """Records every call a mode makes, and returns deterministic images.
+
+    Stands in for StableDiffusionXLPipeline so batching, adapter selection,
+    seeding and timing can be tested without a GPU or 7 GB of weights.
+    """
+
+    def __init__(self, side: int = 64) -> None:
+        self.side = side
+        self.scheduler = StubScheduler()
+        self.calls: list[dict] = []
+        self.events: list[str] = []
+        self.adapters: dict[str, float] | None = None
+        self.lora_enabled = True
+        self.loaded: list[tuple[str, str]] = []
+
+    # -- adapter management -------------------------------------------------
+    def load_lora_weights(self, path, adapter_name=None):
+        self.loaded.append((str(path), adapter_name))
+        self.events.append(f"load:{adapter_name}")
+
+    def set_adapters(self, names, adapter_weights=None):
+        weights = adapter_weights or [1.0] * len(names)
+        self.adapters = dict(zip(names, weights))
+        self.events.append("set_adapters:" + ",".join(names))
+
+    def enable_lora(self):
+        self.lora_enabled = True
+        self.events.append("enable_lora")
+
+    def disable_lora(self):
+        self.lora_enabled = False
+        self.adapters = None
+        self.events.append("disable_lora")
+
+    # -- generation ---------------------------------------------------------
+    def __call__(self, *, prompt, negative_prompt, generator, height, width,
+                 num_inference_steps, guidance_scale):
+        from PIL import Image
+
+        self.calls.append({
+            "prompt": list(prompt),
+            "negative_prompt": list(negative_prompt),
+            "generator": list(generator),
+            "height": height,
+            "width": width,
+            "num_inference_steps": num_inference_steps,
+            "guidance_scale": guidance_scale,
+        })
+        self.events.append(f"generate:{len(prompt)}")
+
+        class _Out:
+            pass
+
+        out = _Out()
+        # A distinct colour per seed, so a test can tell images apart.
+        out.images = [
+            Image.new("RGB", (self.side, self.side), (int(s) % 256, (int(s) // 256) % 256, 128))
+            for s in generator
+        ]
+        return out
+
+
+class RecordingClock:
+    """A fake clock plus a sync that share one event log.
+
+    Lets a test assert hard rule 7 directly: that the clock is never read while
+    device work may still be queued.
+    """
+
+    def __init__(self, step: float = 2.0) -> None:
+        self.now = 0.0
+        self.step = step
+        self.log: list[str] = []
+
+    def sync(self) -> None:
+        self.log.append("sync")
+
+    def clock(self) -> float:
+        self.log.append("clock")
+        self.now += self.step
+        return self.now
