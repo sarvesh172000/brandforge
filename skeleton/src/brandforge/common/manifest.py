@@ -70,5 +70,7 @@ def write_result(name: str, metrics: dict[str, Any], config: dict, results_dir: 
     results_dir.mkdir(parents=True, exist_ok=True)
     path = results_dir / f"{name}.json"
     payload = {"name": name, "metrics": metrics, "manifest": run_manifest(config)}
-    path.write_text(json.dumps(payload, indent=2, default=float))
+    # default=str, matching config_hash(): a Path or similar in the config must not
+    # raise here, after the GPU work that produced these metrics is already done.
+    path.write_text(json.dumps(payload, indent=2, default=str))
     return path
