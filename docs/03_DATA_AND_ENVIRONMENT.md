@@ -18,6 +18,7 @@ pip install open_clip_torch torchmetrics easyocr scikit-image scikit-learn scipy
 pip install c2pa-python cryptography faiss-cpu gradio fastapi uvicorn pyyaml pillow imagehash pandas matplotlib pytest ruff
 pip freeze > requirements.lock      # commit; don't upgrade mid-project
 ```
+`bitsandbytes` is declared in `pyproject.toml` behind a `platform_system == "Linux"` marker, because `--use_8bit_adam` (set in `configs/train.yaml`) needs it on the GPU box but it has no macOS build. `make setup` on a laptop therefore installs everything except 8-bit Adam, which is fine: training only ever runs on the GPU machine.
 Download models once:
 ```bash
 huggingface-cli download stabilityai/stable-diffusion-xl-base-1.0 --include "*.json" "*.txt" "*fp16.safetensors" "tokenizer*/*"

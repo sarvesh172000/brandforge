@@ -5,6 +5,7 @@ description = "Brand-safe custom image generation: per-brand SDXL LoRA, human-ca
 requires-python = ">=3.11"
 dependencies = [
   "torch", "torchvision", "diffusers", "transformers", "accelerate", "peft", "datasets", "safetensors",
+  "bitsandbytes; platform_system == 'Linux'",   # --use_8bit_adam (configs/train.yaml); CUDA-only
   "torchmetrics", "open_clip_torch", "easyocr", "scikit-image", "scikit-learn", "scipy", "krippendorff",
   "c2pa-python", "cryptography", "faiss-cpu", "gradio", "fastapi", "uvicorn",
   "pyyaml", "pillow", "imagehash", "pandas", "pyarrow", "numpy", "matplotlib", "pydantic>=2",
