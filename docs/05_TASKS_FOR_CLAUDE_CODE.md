@@ -48,6 +48,7 @@ Also write_result("kit_stats", {images_per_brand: {...}, images_per_brand_min, l
 
 ### T10: Fast path (GPU)
 > Add lora_lcm mode benchmarks: tune CFG ∈ {1.0, 1.5, 2.0} on val, then on test measure latency p50/p95 at batch 1 and 4 for G1 vs G2 and the paired pass-rate difference → fast_path.json (keys speedup_b1, speedup_b4, pass_diff, pass_drop_points as a positive number of points).
+**Order:** `make calibrate` first (the sweep scores with the frozen threshold). Then `make fast-path`, which tunes CFG on val and times both modes. It prints the chosen CFG; set `generation.modes.lora_lcm.cfg` in `configs/default.yaml` and re-run `make gen-eval` + `make score` so the G2 set the pass-rate comparison reads was generated at the tuned value.
 
 ### T11: Spot-check
 > Sample 50 accepted loop images (25/brand, seeded), launch the rating app in spot-check mode (publishable yes/no only), compute the majority-publishable rate with a Wilson CI → spotcheck.json.

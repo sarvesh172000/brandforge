@@ -174,3 +174,51 @@ class RecordingClock:
         self.log.append("clock")
         self.now += self.step
         return self.now
+
+
+class CostClock:
+    """A clock that only moves when the pipeline says work happened.
+
+    `SynchronizedTimer` reads it on both sides of a generation call, so a timed
+    region measures exactly what the stub charged for -- which makes a latency
+    benchmark assertable to the decimal without a GPU.
+    """
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def spend(self, seconds: float) -> None:
+        self.now += seconds
+
+
+class TimedStubPipe(StubPipe):
+    """StubPipe that charges the clock for the work one call represents.
+
+        cost = steps x batch x (2 if cfg > 1 else 1) x unit
+
+    The guidance factor is the part worth modelling: classifier-free guidance
+    runs the UNet a second time per step, so CFG 1.0 is not a small saving over
+    CFG 1.5 -- it is half the work. A benchmark fixture that ignored it would
+    make the fast path look the same at every CFG the sweep tries.
+
+    `jitter` varies successive calls deterministically, so p50 and p95 differ.
+    """
+
+    def __init__(self, clock: CostClock, unit: float = 0.001, side: int = 64,
+                 jitter: float = 0.0) -> None:
+        super().__init__(side)
+        self.clock = clock
+        self.unit = unit
+        self.jitter = jitter
+
+    def __call__(self, **kwargs):
+        out = super().__call__(**kwargs)
+        guidance = 2 if kwargs["guidance_scale"] > 1.0 else 1
+        cost = kwargs["num_inference_steps"] * len(kwargs["prompt"]) * guidance * self.unit
+        if self.jitter:
+            cost *= 1.0 + self.jitter * ((len(self.calls) - 1) % 5) / 4.0
+        self.clock.spend(cost)
+        return out

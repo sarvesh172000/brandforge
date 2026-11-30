@@ -420,20 +420,29 @@ def agreement(heldout: pd.DataFrame, params: EvaluatorParams, *, seed: int = 0,
 # LoRA vs base on the test sets (frozen params only)
 
 
-def paired_table(base: pd.DataFrame, lora: pd.DataFrame) -> pd.DataFrame:
+def paired_table(
+    left: pd.DataFrame,
+    right: pd.DataFrame,
+    *,
+    suffixes: tuple[str, str] = ("_base", "_lora"),
+) -> pd.DataFrame:
     """Inner-join two scored sets on prompt id, refusing an unmatched comparison.
 
     Hard rule 5: same prompts *and* same seeds. A seed mismatch means one set
-    was regenerated with different noise, and the pass-rate difference would
-    then be partly a difference in luck.
+    was regenerated with different noise, and the difference between them would
+    then be partly a difference in luck. `suffixes` lets the fast path pair G1
+    against G2 through this same check rather than a second copy of it.
     """
-    pair = base.merge(lora, on="prompt_id", suffixes=("_base", "_lora"))
+    pair = left.merge(right, on="prompt_id", suffixes=suffixes)
     if pair.empty:
-        raise ValueError("base and LoRA sets share no prompt ids; they are not comparable")
-    dropped = len(base) - len(pair)
+        raise ValueError(
+            f"the two sets share no prompt ids, so {suffixes[0].lstrip('_')} and "
+            f"{suffixes[1].lstrip('_')} are not comparable"
+        )
+    dropped = len(left) - len(pair)
     if dropped:
         print(f"note: {dropped} prompt(s) present in one set only were dropped from the pairing")
-    mismatched = pair[pair["seed_base"] != pair["seed_lora"]]
+    mismatched = pair[pair[f"seed{suffixes[0]}"] != pair[f"seed{suffixes[1]}"]]
     if not mismatched.empty:
         raise ValueError(
             f"{len(mismatched)} prompt(s) were generated with different seeds in the two sets "

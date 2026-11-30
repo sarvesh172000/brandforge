@@ -98,6 +98,13 @@ How this is implemented (`brandforge.loop`):
 ### 3.8 Fast path
 `lora_lcm` mode: LCM-LoRA + brand LoRA via `set_adapters`, 4 steps, CFG 1.0–2.0 (tune on val). Measure images/s and p95 per-image latency at batch 1 and batch 4; pass rate on test prompts vs the 30-step LoRA.
 
+How this is implemented (`brandforge.gen.fast_path`):
+- **CFG is tuned on val, with the already-frozen evaluator.** Test prompts tune nothing (hard rule 4) and the threshold was frozen before any of this ran (docs/04 §5). Ties go to the **lower** CFG: above 1.0, classifier-free guidance runs the UNet a second time per step, so at equal brand compliance the cheaper setting is strictly better.
+- **Warm-up batches are generated and thrown away.** The first call through a pipeline pays for allocation and kernel selection; counting it would flatter whichever mode happened to run second.
+- **Speedup is a ratio of p50s**, so one slow outlier cannot manufacture one. p95 is reported beside it, because the number a request latency budget cares about is the tail.
+- **`pass_drop_points` is G1 − G2 in points**, positive when the fast path is worse. A negative value — LCM doing better — is reported as it comes rather than clipped: "no drop" and "an improvement" are different findings.
+- The tuned CFG is **printed, not written into `configs/default.yaml`**. The config is committed and belongs to the person running this; the benchmark says what to set and why.
+
 ### 3.9 Provenance (`provenance/c2pa_sign.py`)
 Sign JPEG (quality 95) outputs with c2pa-python (docs/06 §7). Manifest: `claim_generator_info` = brandforge version; `c2pa.actions` with `c2pa.created` and `digitalSourceType` `http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia` (the IPTC term for generative-AI output); a custom assertion `com.brandforge.compliance` with brand id, model + LoRA file hashes, evaluator scores, attempt number. Development uses the **test certificates** from the c2pa-python repo, so readers show the signer as untrusted. Say so plainly. Verification: read every delivered file back with `c2pa.Reader` and check the custom assertion matches the log.
 

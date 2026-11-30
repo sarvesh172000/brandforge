@@ -71,19 +71,28 @@ class ModeSettings:
 
 
 def mode_settings(
-    mode: str, brand: str, config: dict | None = None, *, adapter_weight: float | None = None
+    mode: str,
+    brand: str,
+    config: dict | None = None,
+    *,
+    adapter_weight: float | None = None,
+    cfg: float | None = None,
 ) -> ModeSettings:
     """Resolve a mode against `configs/default.yaml -> generation.modes`.
 
     `adapter_weight` overrides the configured brand-LoRA weight for one call;
     the regenerate loop raises it after a style failure (docs/02 §3.7). The LCM
     adapter is never scaled with it -- that one is a sampler, not a style.
+
+    `cfg` overrides the guidance scale for one call, which is what the fast-path
+    sweep varies over {1.0, 1.5, 2.0} on val prompts (docs/02 §3.8).
     """
     if mode not in MODES:
         raise ValueError(f"unknown mode {mode!r}; expected one of {MODES}")
     configured = ((config or {}).get("generation") or {}).get("modes") or {}
     settings = {**DEFAULT_MODE_SETTINGS[mode], **(configured.get(mode) or {})}
     weight = float(settings.get("adapter_weight", 1.0) if adapter_weight is None else adapter_weight)
+    guidance = float(settings["cfg"] if cfg is None else cfg)
 
     if mode == "base":
         adapters: tuple[tuple[str, float], ...] = ()
@@ -94,7 +103,7 @@ def mode_settings(
     else:
         adapters = ((f"brand_{brand}", weight), (LCM_ADAPTER, 1.0))
         scheduler = "lcm"
-    return ModeSettings(mode, int(settings["steps"]), float(settings["cfg"]), adapters, scheduler)
+    return ModeSettings(mode, int(settings["steps"]), guidance, adapters, scheduler)
 
 
 # --------------------------------------------------------------------------- #
@@ -274,9 +283,10 @@ class SdxlGenerator:
         seed_index: int = 0,
         attempt: int = 1,
         adapter_weight: float | None = None,
+        cfg: float | None = None,
     ) -> list[GenResult]:
         """Generate one image per prompt record, batched, with timed GPU work."""
-        settings = mode_settings(mode, brand, self.config, adapter_weight=adapter_weight)
+        settings = mode_settings(mode, brand, self.config, adapter_weight=adapter_weight, cfg=cfg)
         self.apply_mode(settings)
         kit = load_kit(brand, self.brands_dir)
 
