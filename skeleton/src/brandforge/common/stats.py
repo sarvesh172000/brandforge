@@ -5,10 +5,39 @@ ends up in RESULTS.md, so every reported metric carries a confidence interval.
 """
 from __future__ import annotations
 
-from math import comb
+from math import comb, sqrt
 from typing import Callable, Sequence
 
 import numpy as np
+
+
+def wilson_ci(successes: int, n: int, alpha: float = 0.05) -> dict:
+    """Wilson score interval for a binomial proportion.
+
+    Preferred over the normal approximation for the small-n rates in this
+    project (the 50-image spot-check, per-attempt loop acceptance), where the
+    normal interval can run past 0 or 1 and is badly off near those ends.
+    Returns {"point": ..., "low": ..., "high": ..., "n": ..., "successes": ...}.
+    """
+    if n <= 0:
+        raise ValueError("wilson_ci needs n > 0")
+    if not 0 <= successes <= n:
+        raise ValueError("successes must be in [0, n]")
+    # Two-sided normal quantile for the requested alpha, without pulling in scipy.
+    from statistics import NormalDist
+
+    z = NormalDist().inv_cdf(1 - alpha / 2)
+    p = successes / n
+    denom = 1 + z * z / n
+    center = (p + z * z / (2 * n)) / denom
+    half = z * sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
+    return {
+        "point": float(p),
+        "low": float(max(0.0, center - half)),
+        "high": float(min(1.0, center + half)),
+        "n": int(n),
+        "successes": int(successes),
+    }
 
 
 def bootstrap_ci(

@@ -40,7 +40,7 @@ The loop retries until the evaluator says "pass", so the loop's evaluator pass r
 Report both prominently. Expect Firefly interviewers to probe exactly this.
 
 ## 4. Statistics
-- Rates of one set: Wilson score interval (small n) or bootstrap.
+- Rates of one set: Wilson score interval (small n) via `common.stats.wilson_ci`, or `bootstrap_ci`.
 - Paired comparisons (G1 vs G0, G2 vs G1): `paired_bootstrap_diff` over prompts.
 - Spearman ρ CI: bootstrap over images (resample image ids, recompute ρ), 5,000 resamples.
 - Krippendorff's α: the `krippendorff` package, `level_of_measurement="ordinal"`, data shape (raters × items).
