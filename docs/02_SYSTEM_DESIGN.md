@@ -36,7 +36,7 @@ imagery_rules: ["product close-ups or street scenes", "hard directional light", 
 negative_rules: ["no text", "no logos", "no people's faces", "no pastel tones"]
 default_negative_prompt: "text, watermark, logo, letters, signature, face, blurry, lowres"
 ```
-`train/*.jpg` (1024 px on the short side or larger) plus `train/metadata.jsonl` with lines like `{"file_name": "img_001.jpg", "text": "bfa style, red running shoe on wet asphalt, low angle"}`. The `train/` folder holds **only** images + metadata.jsonl, so diffusers' ImageFolder loader sees nothing else. `brand.yaml`, `prompt_slots.yaml` and `provenance.csv` (columns `file_name,source,license,author,url_or_note,date_added`) sit one level up in `brands/<id>/`.
+`train/*.jpg` (1024 px on the short side or larger) plus `train/metadata.jsonl` with lines like `{"file_name": "img_001.jpg", "text": "bfa style, red running shoe on wet asphalt, low angle"}`. The `train/` folder holds **only** images + metadata.jsonl, so diffusers' ImageFolder loader sees nothing else. That rule is enforced, so `train/` is deliberately **not** committed as an empty directory: a `.gitkeep` placeholder would be the first thing to violate it. Create `train/` when you add images; `make check-data` fails if it is missing, empty, or holds any file that is neither an image nor `metadata.jsonl`. `brand.yaml`, `prompt_slots.yaml` and `provenance.csv` (columns `file_name,source,license,author,url_or_note,date_added`) sit one level up in `brands/<id>/`.
 
 ## 3. Components
 
