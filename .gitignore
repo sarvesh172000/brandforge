@@ -6,3 +6,5 @@ runs/
 .ruff_cache/
 *.egg-info/
 certs/*.key
+human/.stage/
+human/brand_board_*.png

@@ -70,6 +70,10 @@ Use diffusers' `train_text_to_image_lora_sdxl.py` (exact command in docs/06 §1)
 ### 3.6 Human rating (`human/rating_app.py`)
 - Gradio app: shows the brand board (12 training images + palette swatches + rules) next to one image at a time; inputs are an on-brand score 1–5, publishable yes/no, and an optional note. Images are shuffled per rater; model/mode is hidden; rater id comes from a URL param.
 - Rating set: 120 images (60 per brand): 20 base, 30 LoRA, 10 *other* brand's LoRA (leakage examples). Generated from **val** prompts, so test prompts stay untouched. Split 60 calib / 60 heldout, stratified by brand and source.
+  - 60 slots over 40 val prompts means 20 prompts appear twice; the allocation guarantees no prompt appears twice *in the same source* and none appears three times, so every rated item is a distinct image. The plan is a pure function of the prompt files and one seed, computed **before** generation, so the GPU renders exactly 120 images rather than 240 of which half are discarded.
+  - A cross item is the *other* brand's adapter, fired by *its own* trigger, over this brand's prompt: same requested content, wrong house style. Left on the board brand's trigger the adapter barely activates and the item degenerates into a second base image instead of a hard negative.
+  - Odd group sizes alternate which half they round towards, so the two halves stay equal instead of every remainder landing on calib and shrinking the heldout set agreement is reported on.
+- Blinding is enforced by what the app can serve, not by habit: images go out through `human/.stage/<digest>.png` links, because the real path is `runs/gen/val_a_cross_b/val_a_0007.png` and a browser puts that in the DOM.
 - Rubric anchors: 5 = could run in the brand's campaign as is; 3 = right feel but off-palette or wrong treatment; 1 = clearly not this brand or unusable.
 - A separate spot-check set: 50 loop-**accepted** test images (25 per brand), rated publishable yes/no by at least 2 raters.
 

@@ -2,7 +2,7 @@ PY ?= .venv/bin/python
 BRAND ?= a
 SET ?=
 
-.PHONY: setup check-data prompts train select gen-eval score rating-app calibrate loop spotcheck-app sign test lint report resume-numbers
+.PHONY: setup check-data prompts train select gen-eval score boards rating-set rating-images rating-app calibrate loop spotcheck-app sign test lint report resume-numbers
 
 setup:
 	python3.11 -m venv .venv && .venv/bin/pip install -e ".[dev]"
@@ -24,6 +24,15 @@ gen-eval:           # (GPU) G0/G1/G2 on test prompts
 
 score:
 	$(PY) -m brandforge.eval.run $(if $(SET),--set $(SET),--all)
+
+boards:             # brand boards the raters judge against
+	$(PY) -m brandforge.human.board
+
+rating-set:         # plan + write human/rating_set.csv (images must exist)
+	$(PY) -m brandforge.human.rating_set --build
+
+rating-images:      # (GPU) render exactly the 120 planned rating images
+	$(PY) -m brandforge.human.rating_set --generate --build
 
 rating-app:
 	$(PY) -m brandforge.human.rating_app --mode rating
