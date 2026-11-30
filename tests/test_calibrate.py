@@ -456,8 +456,12 @@ def test_the_clip_ratio_is_a_ratio_of_means(world, tmp_path) -> None:
 
 
 def test_the_clip_drop_is_positive_when_the_adapter_costs_alignment(tmp_path) -> None:
-    """The realistic trade: the LoRA buys brand fit and pays prompt alignment."""
-    world = build_calibration_world(tmp_path, clip_cost=1.5)
+    """The realistic trade: the LoRA buys brand fit and pays prompt alignment.
+
+    The cost is set well above the fixture's own CLIPScore lift, so the sign of
+    the drop is a property of the arithmetic rather than of the random draw.
+    """
+    world = build_calibration_world(tmp_path, clip_cost=3.0)
     params = EvaluatorParams.load(_calibrate(world, tmp_path)["params"])
     base, lora = _test_frames(world)
 
@@ -465,6 +469,7 @@ def test_the_clip_drop_is_positive_when_the_adapter_costs_alignment(tmp_path) ->
 
     assert metrics["clip_ratio"]["point"] < 1.0
     assert metrics["clip_ratio_drop_pct"] > 0
+    assert metrics["clip_ratio"]["high"] < 1.0, "the interval excludes no change"
 
 
 def test_the_macro_file_pools_both_brands(world, tmp_path) -> None:

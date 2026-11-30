@@ -283,3 +283,33 @@ def test_written_records_round_trip(tmp_path, monkeypatch):
     rows = read_jsonl(tmp_path / "prompts" / "val_a.jsonl")
     restored = [Prompt(**row) for row in rows]
     assert [r.id for r in restored] == [f"val_a_{i:04d}" for i in range(len(restored))]
+
+
+def test_prompt_extra_is_appended_to_what_is_sent_not_to_the_request():
+    """The regenerate loop's palette fix rides here (docs/02 §3.7). `prompt`
+    must stay the original request, because that is the text CLIPScore is
+    measured against -- fold the fix in and the evaluator grades the image
+    against our own patch, and alignment drifts up with every retry.
+    """
+    record = {
+        "prompt": "a shoe on a rock, wide shot, hard light",
+        "trigger": "syn style",
+        "prompt_extra": "slate blue, bone",
+    }
+
+    assert prompt_for_mode(record, "base") == (
+        "a shoe on a rock, wide shot, hard light, slate blue, bone"
+    )
+    assert prompt_for_mode(record, "lora") == (
+        "syn style, a shoe on a rock, wide shot, hard light, slate blue, bone"
+    )
+    assert record["prompt"] == "a shoe on a rock, wide shot, hard light"
+
+
+def test_a_record_without_prompt_extra_is_unchanged():
+    """Every prompt in prompts/*.jsonl is one of these; the field is set at
+    request time and never written to the committed sets."""
+    record = {"prompt": "a shoe", "trigger": "syn style"}
+
+    assert prompt_for_mode(record, "lora") == "syn style, a shoe"
+    assert prompt_for_mode({**record, "prompt_extra": ""}, "lora") == "syn style, a shoe"

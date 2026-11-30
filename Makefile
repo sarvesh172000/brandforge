@@ -2,7 +2,7 @@ PY ?= .venv/bin/python
 BRAND ?= a
 SET ?=
 
-.PHONY: setup check-data prompts train select gen-eval score boards rating-set rating-images rating-app calibrate loop spotcheck-app sign test lint report resume-numbers
+.PHONY: setup check-data prompts train select gen-eval score leakage boards rating-set rating-images rating-app calibrate loop loop-log spotcheck-app sign test lint report resume-numbers
 
 setup:
 	python3.11 -m venv .venv && .venv/bin/pip install -e ".[dev]"
@@ -42,6 +42,12 @@ calibrate:
 
 loop:               # (GPU)
 	$(PY) -m brandforge.loop.regenerate --all-brands
+
+loop-log:           # read a sample of attempt logs (T09 done-check)
+	$(PY) -m brandforge.loop.regenerate --all-brands --show 10
+
+leakage:
+	$(PY) -m brandforge.eval.leakage
 
 spotcheck-app:
 	$(PY) -m brandforge.human.rating_app --mode spotcheck

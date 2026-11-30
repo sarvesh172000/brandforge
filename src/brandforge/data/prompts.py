@@ -73,13 +73,23 @@ class Prompt:
 
 
 def prompt_for_mode(record: Prompt | dict, mode: str) -> str:
-    """The text actually sent to the pipeline for `mode` (see module docstring)."""
+    """The text actually sent to the pipeline for `mode` (see module docstring).
+
+    `prompt_extra` is an optional request-time addition -- the regenerate loop
+    appends the brand's palette words after a palette failure (docs/02 §3.7).
+    It is deliberately *not* a field of `Prompt` and never reaches
+    `prompts/*.jsonl`: `record["prompt"]` stays the original request, because
+    that is the text CLIPScore is measured against. Fold the fix into it and
+    the evaluator would be grading the image against our own patch.
+    """
     text = record.prompt if isinstance(record, Prompt) else record["prompt"]
     trigger = record.trigger if isinstance(record, Prompt) else record["trigger"]
+    extra = "" if isinstance(record, Prompt) else (record.get("prompt_extra") or "")
+    body = f"{text}, {extra}" if extra else text
     if mode == "base":
-        return text
+        return body
     if mode in ("lora", "lora_lcm"):
-        return f"{trigger}, {text}"
+        return f"{trigger}, {body}"
     raise ValueError(f"unknown mode {mode!r}; expected base, lora or lora_lcm")
 
 

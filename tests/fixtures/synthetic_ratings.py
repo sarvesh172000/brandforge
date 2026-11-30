@@ -43,6 +43,7 @@ def _signal_row(item: RatingItem, quality: float, rng: np.random.Generator) -> d
         "seed": item.seed,
         "gpu_s": float(rng.uniform(2.0, 4.0)),
         "palette": float(np.clip(0.45 + 0.45 * quality + rng.normal(0, 0.06), 0, 1)),
+        "palette_other": float(np.clip(0.40 - 0.10 * quality + rng.normal(0, 0.05), 0, 1)),
         "clipscore": float(BASE_CLIPSCORE + 4.0 * (quality - SOURCE_QUALITY["base"]) + rng.normal(0, 0.8)),
         "style": float(np.clip(0.20 + 0.60 * quality + rng.normal(0, 0.05), 0, 1)),
         "style_other": float(np.clip(0.30 - 0.10 * quality + rng.normal(0, 0.05), 0, 1)),

@@ -44,6 +44,7 @@ Also write_result("kit_stats", {images_per_brand: {...}, images_per_brand_min, l
 ### T09: Loop + leakage (GPU)
 > Implement loop/regenerate.py per design §3.7 and run it on all test prompts per brand. Write loop_{a,b}.json (acceptance by attempt, GPU-s and $ per accepted with CI, fail-reason counts) and loop_macro.json (both brands pooled; keys accept_within_3, gpu_s_per_accepted). Implement leakage per docs/04 §2 → leakage.json (keys leakage_a, leakage_b, leakage_macro).
 **Done:** files exist; a sample of 10 attempt logs reads sensibly.
+**Order:** `make calibrate` must have frozen the threshold first — the loop refuses an undecided image. Then `make loop` (GPU, resumable: re-running continues from `attempts.jsonl`), `make loop-log` to read the sample, and `make leakage`, which needs only the scored G1 tables.
 
 ### T10: Fast path (GPU)
 > Add lora_lcm mode benchmarks: tune CFG ∈ {1.0, 1.5, 2.0} on val, then on test measure latency p50/p95 at batch 1 and 4 for G1 vs G2 and the paired pass-rate difference → fast_path.json (keys speedup_b1, speedup_b4, pass_diff, pass_drop_points as a positive number of points).

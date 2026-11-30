@@ -23,6 +23,7 @@
 | **Human spot-check** | share of 50 accepted images rated publishable by majority of ≥2 raters; Wilson 95% CI | `spotcheck.json` |
 | **Fast path** | per-image latency p50/p95 at batch 1 and 4; speedup = latency(G1)/latency(G2); pass-rate difference (paired) | `fast_path.json` |
 | **Leakage** | for brand A's G1 images: share passing **brand B's** evaluator (palette+style vs B), and vice versa; also nearest-centroid confusion rate | `leakage.json` |
+| | Computed from the scored table alone: `palette_other` and `style_other` are already what the strongest *competing* brand would say, because T05 scores every image against every configured brand. Only those two signals are swapped — the gates and CLIPScore are brand-independent. `leakage_macro` pools images, not per-brand rates. |  |
 | C2PA coverage | share of delivered files whose manifest reads back with the expected custom assertion | `c2pa.json` |
 | (stretch) Memorization | share of test generations flagged near-duplicate of training images at calibrated θ; θ precision/recall | `neardup.json` |
 

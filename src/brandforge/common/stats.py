@@ -96,6 +96,45 @@ def paired_bootstrap_diff(
     }
 
 
+def ratio_bootstrap_ci(
+    numerator: Sequence[float],
+    denominator: Sequence[float],
+    n_resamples: int = 10_000,
+    alpha: float = 0.05,
+    seed: int = 0,
+) -> dict:
+    """CI for mean(numerator) / mean(denominator) over paired items.
+
+    A ratio of means, not a mean of ratios: the claims it serves are set-level
+    ("CLIPScore within x% of base", "GPU-seconds per accepted image"), and the
+    two differ whenever the denominator varies. Items are resampled in pairs so
+    numerator and denominator always describe the same items.
+    """
+    num = np.asarray(numerator, dtype=float)
+    den = np.asarray(denominator, dtype=float)
+    if num.shape != den.shape:
+        raise ValueError("ratio_bootstrap_ci needs paired inputs of the same shape")
+    if num.size == 0:
+        raise ValueError("ratio_bootstrap_ci needs at least one pair")
+    if den.sum() <= 0:
+        raise ValueError("the denominator sums to zero; the ratio is undefined")
+
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, num.size, size=(n_resamples, num.size))
+    sums = den[idx].mean(axis=1)
+    usable = sums > 0
+    ratios = num[idx][usable].mean(axis=1) / sums[usable]
+    if ratios.size == 0:
+        raise ValueError("every bootstrap resample had a zero denominator")
+    return {
+        "point": float(num.mean() / den.mean()),
+        "low": float(np.quantile(ratios, alpha / 2)),
+        "high": float(np.quantile(ratios, 1 - alpha / 2)),
+        "n": int(num.size),
+        "n_resamples": int(ratios.size),
+    }
+
+
 def spearman_ci(
     x: Sequence[float],
     y: Sequence[float],

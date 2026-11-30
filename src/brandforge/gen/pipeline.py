@@ -70,13 +70,20 @@ class ModeSettings:
         return bool(self.adapters)
 
 
-def mode_settings(mode: str, brand: str, config: dict | None = None) -> ModeSettings:
-    """Resolve a mode against `configs/default.yaml -> generation.modes`."""
+def mode_settings(
+    mode: str, brand: str, config: dict | None = None, *, adapter_weight: float | None = None
+) -> ModeSettings:
+    """Resolve a mode against `configs/default.yaml -> generation.modes`.
+
+    `adapter_weight` overrides the configured brand-LoRA weight for one call;
+    the regenerate loop raises it after a style failure (docs/02 §3.7). The LCM
+    adapter is never scaled with it -- that one is a sampler, not a style.
+    """
     if mode not in MODES:
         raise ValueError(f"unknown mode {mode!r}; expected one of {MODES}")
     configured = ((config or {}).get("generation") or {}).get("modes") or {}
     settings = {**DEFAULT_MODE_SETTINGS[mode], **(configured.get(mode) or {})}
-    weight = float(settings.get("adapter_weight", 1.0))
+    weight = float(settings.get("adapter_weight", 1.0) if adapter_weight is None else adapter_weight)
 
     if mode == "base":
         adapters: tuple[tuple[str, float], ...] = ()
@@ -266,9 +273,10 @@ class SdxlGenerator:
         mode: str,
         seed_index: int = 0,
         attempt: int = 1,
+        adapter_weight: float | None = None,
     ) -> list[GenResult]:
         """Generate one image per prompt record, batched, with timed GPU work."""
-        settings = mode_settings(mode, brand, self.config)
+        settings = mode_settings(mode, brand, self.config, adapter_weight=adapter_weight)
         self.apply_mode(settings)
         kit = load_kit(brand, self.brands_dir)
 

@@ -88,6 +88,13 @@ return best_scoring(attempts), flagged="needs_review"
 ```
 Fix rules: palette fail → append the brand's palette color words (from brand.yaml `palette_words`); text fail → strengthen the negative prompt + new seed; style fail → raise the LoRA weight by 0.1 (≤ 1.2); safety fail → new seed only (never weaken safety). Log every attempt. **Cost per accepted image** = Σ GPU-s over all attempts of all requests ÷ number accepted; $ = GPU-s × gpu_usd_per_hour / 3600.
 
+How this is implemented (`brandforge.loop`):
+- **Run by round, not by request.** Every pending request is generated, the whole round is scored in one pass, then the failures are fixed for the next round. The policy is identical — each attempt depends only on its own previous failure — but a pipeline that batches four images and an evaluator that loads SigLIP once would both be wasted on a request-at-a-time loop. Each round lands in `attempt<N>/`, so scoring a round sees only that round's images.
+- **A fix never edits the request.** The palette words go into `prompt_extra`, which the pipeline appends to what it *sends*; `prompt` stays the user's text, because that is what CLIPScore is measured against. Fold the fix into the request and the evaluator grades the image against our own patch, and alignment drifts upward with every retry.
+- **"Score" is not an actionable reason.** `decide()` reports one reason for a sub-threshold composite; the loop instead names the signals that came in below the mean calibration saw, and if none did, the weakest one — so a retry always changes something rather than redrawing identical inputs. A runtime check refuses a next attempt that would repeat the last one.
+- **A style fix regroups the batch.** `set_adapters` is a pipeline-wide switch, so requests the loop pushed to a higher LoRA weight are generated as their own group.
+- **`attempts.jsonl` is the authoritative record.** Replaying it rebuilds exactly where the loop was, which is what `--resume` does; because the fixes are deterministic in (state, reasons), a resumed run cannot diverge from an uninterrupted one. Accepted images are gathered under `accepted/` so the spot-check and signing do not have to walk three attempt directories.
+
 ### 3.8 Fast path
 `lora_lcm` mode: LCM-LoRA + brand LoRA via `set_adapters`, 4 steps, CFG 1.0–2.0 (tune on val). Measure images/s and p95 per-image latency at batch 1 and batch 4; pass rate on test prompts vs the 30-step LoRA.
 

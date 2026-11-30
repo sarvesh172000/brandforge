@@ -56,13 +56,18 @@ def score_set(
     set_dir = Path(set_dir)
     cars = read_set(set_dir)
 
+    # Every *configured* brand, not only the ones in this set: `style_other` and
+    # `palette_other` are what brand B's evaluator would say about brand A's
+    # image, and leakage (docs/04 §2) is exactly that number. Scoring a
+    # single-brand set against itself alone would leave both undefined.
     brand_ids = sorted({c.brand for c in cars})
-    kits = {b: load_kit(b, brands_dir) for b in brand_ids}
+    all_brands = sorted(set(config.get("brands") or []) | set(brand_ids))
+    kits = {b: load_kit(b, brands_dir) for b in all_brands}
     images = [Image.open(set_dir / c.image).convert("RGB") for c in cars]
 
     models = config.get("models") or {}
     embedder = embedder or SiglipEmbedder(model_name=models.get("siglip", SIGLIP_DEFAULT))
-    centroids = brand_centroids(sorted(kits), embedder, brands_dir)
+    centroids = brand_centroids(all_brands, embedder, brands_dir)
     # encode_paths, not encode: generated images go through the content-hash cache
     # too, so re-scoring a set after a threshold change costs no GPU time.
     embeddings = embedder.encode_paths([set_dir / c.image for c in cars])
@@ -93,6 +98,7 @@ def score_set(
             "seed": car.seed,
             "gpu_s": car.gpu_s,
             "palette": palette_adherence(images[i], kit.palette_hex, de_threshold),
+            "palette_other": _best_other_palette(images[i], kits, car.brand, de_threshold),
             "clipscore": clip_scores[i],
         }
         row.update(style_scores(embeddings[i], centroids, car.brand))
@@ -148,6 +154,18 @@ def apply_params(df: pd.DataFrame, params: EvaluatorParams | None) -> pd.DataFra
     return df
 
 
+def _best_other_palette(image, kits: dict, brand: str, de_threshold: float) -> float:
+    """Palette adherence against the best-matching *other* brand's palette.
+
+    The mirror of `style_other`: the strongest competing claim on this image.
+    NaN when the project has only one brand, which is honest -- there is nothing
+    for it to leak into.
+    """
+    others = [palette_adherence(image, k.palette_hex, de_threshold)
+              for b, k in kits.items() if b != brand]
+    return max(others) if others else float("nan")
+
+
 def aggregate(df: pd.DataFrame) -> dict:
     """Set-level metrics (docs/04 §2 'Signal means'). Means only -- CIs belong
     to the paired comparisons in T08, which resample over prompts."""
@@ -156,6 +174,7 @@ def aggregate(df: pd.DataFrame) -> dict:
         "brands": sorted(df["brand"].unique().tolist()),
         "modes": sorted(df["mode"].unique().tolist()),
         "palette_mean": float(df["palette"].mean()),
+        "palette_other_mean": float(df["palette_other"].mean()),
         "style_mean": float(df["style"].mean()),
         "style_other_mean": float(df["style_other"].mean()),
         "clipscore_mean": float(df["clipscore"].mean()),

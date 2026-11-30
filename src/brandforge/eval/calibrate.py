@@ -29,7 +29,12 @@ import numpy as np
 import pandas as pd
 
 from brandforge.common.manifest import write_result
-from brandforge.common.stats import paired_bootstrap_diff, spearman_ci, wilson_ci
+from brandforge.common.stats import (
+    paired_bootstrap_diff,
+    ratio_bootstrap_ci,
+    spearman_ci,
+    wilson_ci,
+)
 from brandforge.data.kit import CONFIG_PATH, load_config
 from brandforge.eval.composite import FEATURES, EvaluatorParams
 from brandforge.eval.run import RUNS_DIR, apply_params
@@ -446,17 +451,8 @@ def _clip_ratio(clip_base: np.ndarray, clip_lora: np.ndarray, *, seed: int, n_re
     vary. Resampling the pair keeps numerator and denominator on the same
     prompts.
     """
-    ratio = float(clip_lora.mean() / clip_base.mean())
-    rng = np.random.default_rng(seed)
-    idx = rng.integers(0, clip_base.size, size=(n_resamples, clip_base.size))
-    ratios = clip_lora[idx].mean(axis=1) / clip_base[idx].mean(axis=1)
-    return {
-        "point": ratio,
-        "low": float(np.quantile(ratios, 0.025)),
-        "high": float(np.quantile(ratios, 0.975)),
-        "n": int(clip_base.size),
-        "drop_pct": float((1.0 - ratio) * 100.0),
-    }
+    ratio = ratio_bootstrap_ci(clip_lora, clip_base, n_resamples=n_resamples, seed=seed)
+    return {**ratio, "drop_pct": float((1.0 - ratio["point"]) * 100.0)}
 
 
 def compare_lora_vs_base(
