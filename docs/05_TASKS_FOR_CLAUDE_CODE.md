@@ -7,7 +7,7 @@ Paste one prompt at a time; review the diff; run the done-check; commit.
 **Done:** `make test` green.
 
 ### T01: Brand kit loader + validation
-> Implement data/kit.py and `make check-data` per design §2 and §3.1: brand.yaml schema (pydantic), caption/provenance completeness, license allow-list, min resolution, perceptual-hash duplicate detection (imagehash), and that `brands/<id>/train/` exists and contains nothing but images and `metadata.jsonl` (docs/02 §2). Exit non-zero with a clear report on any violation. Tests use a tiny synthetic kit in tests/fixtures.
+> Implement data/kit.py and `make check-data` per design §2 and §3.1: brand.yaml schema (pydantic), caption/provenance completeness, license allow-list, min resolution, perceptual-hash duplicate detection (imagehash), and that `brands/<id>/train/` exists and contains nothing but images and `metadata.jsonl` (docs/02 §2). Also refuse leftover scaffold placeholders (display_name == "CHANGE-ME", unset trigger) and a null configs/default.yaml -> gpu_usd_per_hour. Exit non-zero with a clear report on any violation. Tests use a tiny synthetic kit in tests/fixtures.
 Also write_result("kit_stats", {images_per_brand: {...}, images_per_brand_min, license_counts}).
 **Done:** both real kits pass; fixtures each fail on their own violation (missing provenance row, `CHANGE-ME` display_name, null gpu_usd_per_hour, stray file in train/); results/kit_stats.json exists.
 
