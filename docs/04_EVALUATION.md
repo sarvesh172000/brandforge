@@ -14,7 +14,7 @@
 | **Brand pass rate** | share of images with `pass = text_ok ∧ safe_ok ∧ score ≥ τ` (frozen params) | `lora_vs_base_{a,b}.json` |
 | Pass-rate gain | paired bootstrap of pass(G1) − pass(G0) over prompts | same |
 | CLIPScore ratio | mean CLIPScore(G1) / mean CLIPScore(G0), CI by bootstrap | same |
-| Signal means | palette, style, text-gate fail rate, NSFW fail rate per set | `scores_{set}.json` |
+| Signal means | palette, style, text-gate fail rate, NSFW fail rate per set | `scores_{set}.json` (aggregates) |
 | **Evaluator agreement** | Spearman ρ between composite score and mean human 1–5 rating on the **heldout** half (60 images); also AUROC of the score vs majority "publishable" | `evaluator_agreement.json` |
 | Inter-rater reliability | Krippendorff's α (ordinal) over the 3 raters, all 120 images; also pairwise Spearman | same |
 | Human-adjusted ceiling | if α is low, ρ is capped by rater noise; report both and explain | same |
@@ -25,6 +25,13 @@
 | **Leakage** | for brand A's G1 images: share passing **brand B's** evaluator (palette+style vs B), and vice versa; also nearest-centroid confusion rate | `leakage.json` |
 | C2PA coverage | share of delivered files whose manifest reads back with the expected custom assertion | `c2pa.json` |
 | (stretch) Memorization | share of test generations flagged near-duplicate of training images at calibrated θ; θ precision/recall | `neardup.json` |
+
+**Two files per scored set, and only one of them is a result.** The per-image
+table (one row per image: every signal, the composite, the gates) is intermediate
+data and goes to `runs/scores_<set>.parquet`, which is gitignored. The aggregates
+over that table (signal means, gate fail rates, pass rate) are metrics, so they
+reach disk only through `write_result("scores_<set>", ...)` → `results/scores_<set>.json`,
+per hard rule 1. Never read a number for the report out of the parquet.
 
 ## 3. Why the human data matters (the circularity problem)
 The loop retries until the evaluator says "pass", so the loop's evaluator pass rate is near 100% by construction. That number alone proves nothing. Two numbers make it meaningful:

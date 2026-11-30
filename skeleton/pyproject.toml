@@ -7,7 +7,7 @@ dependencies = [
   "torch", "torchvision", "diffusers", "transformers", "accelerate", "peft", "datasets", "safetensors",
   "torchmetrics", "open_clip_torch", "easyocr", "scikit-image", "scikit-learn", "scipy", "krippendorff",
   "c2pa-python", "cryptography", "faiss-cpu", "gradio", "fastapi", "uvicorn",
-  "pyyaml", "pillow", "imagehash", "pandas", "numpy", "matplotlib", "pydantic>=2",
+  "pyyaml", "pillow", "imagehash", "pandas", "pyarrow", "numpy", "matplotlib", "pydantic>=2",
 ]
 
 [project.optional-dependencies]

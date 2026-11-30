@@ -24,7 +24,7 @@ Also write_result("kit_stats", {images_per_brand: {...}, images_per_brand_min, l
 **Done:** 8 val images per mode for brand A look right; sidecars contain gpu_s.
 
 ### T05: Evaluator signals
-> Implement eval/style.py (SigLIP centroid + other-brand cosine), eval/align.py (CLIPScore, trigger removed from text), eval/text.py (EasyOCR gate), eval/safety.py (NSFW classifier gate), and eval/run.py producing scores_<set>.parquet per image. Cache embeddings. Tests on fixture images: OCR detects text in an image with rendered text (draw it with PIL); style cosine of a training image to its own centroid > other centroid.
+> Implement eval/style.py (SigLIP centroid + other-brand cosine), eval/align.py (CLIPScore, trigger removed from text), eval/text.py (EasyOCR gate), eval/safety.py (NSFW classifier gate), and eval/run.py writing the per-image table to runs/scores_<set>.parquet (intermediate) and the aggregates via write_result to results/scores_<set>.json (docs/04 §2). Cache embeddings. Tests on fixture images: OCR detects text in an image with rendered text (draw it with PIL); style cosine of a training image to its own centroid > other centroid.
 **Done:** `make score SET=val_a_lora` writes a scores file.
 
 ### T06: Checkpoint selection + test generation (GPU)
