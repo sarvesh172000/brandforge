@@ -44,3 +44,33 @@ def test_rejects_bad_input():
         wilson_ci(11, 10)
     with pytest.raises(ValueError):
         wilson_ci(-1, 10)
+
+
+# --------------------------------------------------------------------------- #
+# results files must be valid JSON
+# --------------------------------------------------------------------------- #
+def test_write_result_emits_valid_json_for_undefined_metrics(tmp_path):
+    """NaN is a bare token that strict JSON parsers reject.
+
+    style_other is genuinely undefined on a single-brand set, so it must land as
+    null rather than as something only Python can read back.
+    """
+    import json
+
+    from brandforge.common.manifest import write_result
+
+    path = write_result(
+        "probe",
+        {"defined": 0.5, "undefined": float("nan"), "huge": float("inf"),
+         "nested": {"also_nan": float("nan")}, "listed": [1.0, float("nan")]},
+        {},
+        tmp_path,
+    )
+    raw = path.read_text()
+    assert "NaN" not in raw and "Infinity" not in raw
+    metrics = json.loads(raw)["metrics"]          # strict parse, no constants hook
+    assert metrics["defined"] == 0.5
+    assert metrics["undefined"] is None
+    assert metrics["huge"] is None
+    assert metrics["nested"]["also_nan"] is None
+    assert metrics["listed"] == [1.0, None]

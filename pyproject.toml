@@ -24,6 +24,9 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "."]
+markers = [
+  "slow: needs real model weights (SigLIP/CLIP/EasyOCR/NSFW); skipped where they are not installed",
+]
 
 [tool.ruff]
 line-length = 110

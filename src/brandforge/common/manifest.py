@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import platform
 import subprocess
 import sys
@@ -65,11 +66,29 @@ def run_manifest(config: dict) -> dict:
     }
 
 
+def _json_safe(value: Any) -> Any:
+    """Replace NaN/Infinity with null, recursively.
+
+    json.dumps emits bare NaN and Infinity tokens, which no strict JSON parser
+    accepts. results/*.json is the only sanctioned route for a metric to reach
+    disk (hard rule 1), so these files have to be readable by anything, not just
+    by Python. A metric that is genuinely undefined -- style_other on a
+    single-brand set, say -- is null, which is what it means.
+    """
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
 def write_result(name: str, metrics: dict[str, Any], config: dict, results_dir: Path = RESULTS_DIR) -> Path:
     """Write results/<name>.json with metrics + manifest. Overwrites same name."""
     results_dir.mkdir(parents=True, exist_ok=True)
     path = results_dir / f"{name}.json"
-    payload = {"name": name, "metrics": metrics, "manifest": run_manifest(config)}
+    payload = {"name": name, "metrics": _json_safe(metrics), "manifest": run_manifest(config)}
     # default=str, matching config_hash(): a Path or similar in the config must not
     # raise here, after the GPU work that produced these metrics is already done.
     path.write_text(json.dumps(payload, indent=2, default=str))
