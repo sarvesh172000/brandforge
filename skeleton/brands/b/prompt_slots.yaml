@@ -1,5 +1,78 @@
-# TEMPLATE slot vocabularies for prompt generation (docs/02 §3.2). 15–25 options per slot is ideal.
-subject: ["coastal road", "desert dunes", "hillside village", "empty beach chair", "mountain lake"]
-setting: ["late afternoon", "misty morning", "after sunset", "dry season", "harbor at dusk"]
-composition: ["wide establishing shot", "rule-of-thirds horizon", "aerial view", "framed through a doorway", "long lens compression"]
-lighting: ["warm low sun", "soft haze", "golden hour", "diffuse overcast"]
+# Slot vocabularies for prompt generation (docs/02 §3.2).
+# Sized for the headroom rule: subject x setting x composition x lighting must be
+# >= 10 x (n_val + n_test), so val/test prompts are not near-duplicates of each other.
+# Here 18 x 18 x 16 x 16 = 82,944 against the 240 required.
+# NOTE: `setting` is place only. Time of day and light quality belong in `lighting`,
+# or prompts come out redundant ("coastal road, late afternoon, aerial view, golden hour").
+subject:
+  - "coastal road"
+  - "desert dunes"
+  - "hillside village"
+  - "empty beach chair"
+  - "mountain lake"
+  - "olive grove"
+  - "whitewashed stairway"
+  - "fishing boat on calm water"
+  - "terracotta rooftops"
+  - "lone cypress on a ridge"
+  - "stone archway"
+  - "salt flats"
+  - "dry riverbed"
+  - "clifftop path"
+  - "wooden pier"
+  - "sandstone canyon"
+  - "field of tall grass"
+  - "shuttered window on a plaster wall"
+setting:
+  - "on a remote peninsula"
+  - "in a wide river valley"
+  - "at the edge of a lagoon"
+  - "along a terraced hillside"
+  - "on an open high plateau"
+  - "beside a quiet harbor"
+  - "deep in a sandstone canyon"
+  - "across an empty salt pan"
+  - "on a windswept headland"
+  - "among low scrub and dunes"
+  - "in a sheltered cove"
+  - "on a dirt road through farmland"
+  - "beneath an eroded rock face"
+  - "at the foot of a mountain range"
+  - "on a broad tidal flat"
+  - "in a sparse pine forest"
+  - "along an old stone aqueduct"
+  - "on a ridge above the cloud line"
+composition:
+  - "wide establishing shot"
+  - "rule-of-thirds horizon"
+  - "aerial view"
+  - "framed through a doorway"
+  - "long lens compression"
+  - "low horizon under a vast sky"
+  - "high horizon with foreground texture"
+  - "minimal composition with large empty space"
+  - "layered receding ridgelines"
+  - "centered symmetrical view"
+  - "foreground rock leading into the distance"
+  - "panoramic crop"
+  - "looking down a winding road"
+  - "tight crop on a textured wall"
+  - "distant subject in a wide landscape"
+  - "mirrored in still water"
+lighting:
+  - "warm low sun"
+  - "soft haze"
+  - "golden hour"
+  - "diffuse overcast"
+  - "early morning mist"
+  - "long raking shadows"
+  - "backlit dust in the air"
+  - "pale blue hour"
+  - "sun just below the ridge"
+  - "hazy afternoon glow"
+  - "thin high cloud softening the light"
+  - "warm bounce off sandstone"
+  - "flat even shade"
+  - "sun behind a veil of cloud"
+  - "low side light across texture"
+  - "last light on distant peaks"

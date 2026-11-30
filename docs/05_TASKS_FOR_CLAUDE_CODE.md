@@ -13,7 +13,7 @@ Also write_result("kit_stats", {images_per_brand: {...}, images_per_brand_min, l
 
 ### T02: Prompt sets
 > Implement data/prompts.py per design §3.2: slot vocabularies in brands/<id>/prompt_slots.yaml, seeded generation of 40 val + 200 test prompts per brand, overlap rejection against training captions, 3 fixed seeds per prompt. Write prompts/{val,test}_{a,b}.jsonl.
-**Done:** files committed; a test asserts val/test are disjoint and don't overlap captions.
+**Done:** files committed; a test asserts val/test are disjoint, don't overlap captions, and that each brand's slot-size product is ≥ 10 × (n_val + n_test) (docs/02 §3.2 headroom rule).
 
 ### T03: LoRA training (GPU)
 > Write scripts/train_lora.sh wrapping the committed diffusers script (docs/03 §4) with the arguments in docs/06 §1, reading brand id and hyperparameters from configs/train.yaml. Checkpoints at 500/1000/1500. Save the exact command and git commit into runs/lora_<brand>/train_meta.json.
