@@ -110,6 +110,13 @@ How this is implemented (`brandforge.gen.fast_path`):
 ### 3.9 Provenance (`provenance/c2pa_sign.py`)
 Sign JPEG (quality 95) outputs with c2pa-python (docs/06 §7). Manifest: `claim_generator_info` = brandforge version; `c2pa.actions` with `c2pa.created` and `digitalSourceType` `http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia` (the IPTC term for generative-AI output); a custom assertion `com.brandforge.compliance` with brand id, model + LoRA file hashes, evaluator scores, attempt number. Development uses the **test certificates** from the c2pa-python repo, so readers show the signer as untrusted. Say so plainly. Verification: read every delivered file back with `c2pa.Reader` and check the custom assertion matches the log.
 
+How this is implemented (`brandforge.provenance.c2pa_sign`), with four things found by running it:
+- **A lone self-signed certificate is rejected** by C2PA's certificate profile. The signer needs a chain — leaf first, then its issuer — which is the first thing that goes wrong generating credentials by hand. `--make-test-cert` writes one offline, so nothing here needs a repository clone or a network; the c2pa-python fixtures work equally well.
+- **"Valid" does not mean trusted.** On current c2pa-python the overall `validation_state` reads `Valid` while the validation *results* carry a `signingCredential.untrusted` failure — the opposite of what docs/06 §7 predicted for an older version. The trust question is therefore read from the results, and `c2pa.json` records `signer_trusted: false` so nothing downstream can mistake a green state for a trusted one.
+- **A reader returns `c2pa.actions.v2` for an assertion written as `c2pa.actions`**, so assertion lookup folds the version suffix away; an exact-match lookup silently finds nothing.
+- **Tamper detection is checked, not asserted.** `verify()` flips bytes in a throwaway copy and confirms the reader reports the file invalid. That is the one claim C2PA genuinely supports, and it is the answer to "what does this actually prove?" (docs/07 §3 Q4).
+- `tsa_url=None` keeps signing offline. A timestamp authority is a deployment choice, not a requirement to demonstrate the format.
+
 ### 3.10 (Stretch) Near-duplicate / memorization index (`retrieval/index.py`)
 FAISS `IndexFlatIP` over normalized SigLIP embeddings of each brand's training images. Flag a generated image if max cosine ≥ θ. Calibrate θ with positives = augmented copies of training images (random crop 80–95%, flip, ±10% brightness) and negatives = val generations; report precision/recall at the chosen θ and the % of test generations flagged.
 

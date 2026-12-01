@@ -56,6 +56,7 @@ Also write_result("kit_stats", {images_per_brand: {...}, images_per_brand_min, l
 
 ### T12: C2PA
 > Implement provenance/c2pa_sign.py following docs/06 §7 and the copied official example in docs/c2pa_examples. Sign all delivered loop images as JPEG; read each back; verify the custom assertion matches the attempt log → c2pa.json (coverage, failures). Document the test-certificate caveat in README.
+**Order:** `make loop` first — the signer reads the loop's `accepted/` directory and its `attempts.jsonl`. Then `make test-cert` (or docs/03 §5) and `make sign`. No GPU and no network are needed for either.
 
 ### T13: Report
 > `make report`; README results table from JSON; a gallery figure (per brand, 4 test prompts × [base, LoRA, loop-accepted]); WRITEUP.md with design, results, the circularity discussion, limitations (base-model training data, test certs, small rater pool), and `make resume-numbers` output.

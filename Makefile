@@ -2,7 +2,7 @@ PY ?= .venv/bin/python
 BRAND ?= a
 SET ?=
 
-.PHONY: setup check-data prompts train select gen-eval score leakage fast-path boards rating-set rating-images rating-app calibrate loop loop-log spotcheck-set spotcheck-app spotcheck sign test lint report resume-numbers
+.PHONY: setup check-data prompts train select gen-eval score leakage fast-path boards rating-set rating-images rating-app calibrate loop loop-log spotcheck-set spotcheck-app spotcheck test-cert sign test lint report resume-numbers
 
 setup:
 	python3.11 -m venv .venv && .venv/bin/pip install -e ".[dev]"
@@ -60,6 +60,9 @@ spotcheck-app:
 
 spotcheck:          # majority-publishable rate with a Wilson CI
 	$(PY) -m brandforge.human.spotcheck --report
+
+test-cert:          # throwaway C2PA signing credentials (offline, untrusted by design)
+	$(PY) -m brandforge.provenance.c2pa_sign --make-test-cert
 
 sign:
 	$(PY) -m brandforge.provenance.c2pa_sign --all

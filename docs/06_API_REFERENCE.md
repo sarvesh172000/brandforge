@@ -128,6 +128,10 @@ with c2pa.Context() as ctx:
 ```
 - The timestamp URL needs internet at signing time. If you're offline, check whether your installed version accepts an empty/None TSA URL (see `docs/c2pa_examples`).
 - Without loaded trust settings the validation state reads "Invalid" (untrusted test cert). Your check is "manifest present + custom assertion matches the log", not "trusted".
+  - **Measured on c2pa-python 0.39 / c2pa-rs 0.92 this is no longer true of the state**: `get_validation_state()` returns `Valid` and the untrusted-credential failure appears in `get_validation_results()` under `activeManifest.failure` as `signingCredential.untrusted`. Read trust from the results, never from the state. The conclusion is unchanged — your check is still "present + matches the log".
+  - A **single self-signed certificate fails** with `Signature: the certificate is invalid`. Supply a chain (leaf then issuer) in the PEM you hand to `Signer.from_callback`.
+  - An assertion written as `c2pa.actions` reads back as `c2pa.actions.v2`.
+  - Reading a file with no manifest raises `ManifestNotFound`, it does not return an empty report.
 - If `c2pa.Context` doesn't exist in your installed version, follow `docs/c2pa_examples/sign.py` from that version.
 
 ## 8. Palette adherence ✅ (in skeleton: `eval/palette.py`)
