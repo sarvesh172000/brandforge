@@ -66,3 +66,9 @@ How this is implemented (`brandforge.eval.calibrate`):
 | A | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
 | B | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
 Plus: evaluator ρ = [ ] (heldout, n=60), α = [ ]. All filled by `make report`.
+
+`make report` writes this table into README.md between `<!-- BEGIN GENERATED: results -->`
+and `<!-- END GENERATED: results -->`, together with the docs/01 §B acceptance verdicts,
+which are recomputed from the JSON rather than typed (docs/02 §3.12). A cell with no
+result is an em dash, listed underneath with the command that produces it. Editing inside
+the markers is pointless — the next `make report` overwrites it.

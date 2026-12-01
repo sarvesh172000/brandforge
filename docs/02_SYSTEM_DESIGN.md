@@ -123,6 +123,17 @@ FAISS `IndexFlatIP` over normalized SigLIP embeddings of each brand's training i
 ### 3.11 Service (`serve/api.py`)
 `POST /generate {brand_id, prompt, mode="lora", max_attempts=3}` → `{image_path, accepted, attempts, scores, gpu_seconds, c2pa: true}` · `GET /brands`.
 
+### 3.12 Report (`report/*.py`)
+`make report` is the only writer of `RESULTS.md`, the README results block, `figures/gallery_<brand>.png` and `WRITEUP.md`, and it writes all four from `results/*.json`.
+
+How this is implemented (`brandforge.report`):
+- **The acceptance verdicts are computed, not typed.** The B1–B9 thresholds in docs/01 §B live in `report/numbers.TARGETS`, and "met" is re-derived from the JSON on every build, so a verdict cannot outlive the number that earned it. B1 checks the effect size *and* that the CI excludes zero; B5's target is "reported with an interval", so it checks for the interval, not the value.
+- **A target is met only when every brand meets it**, and a brand with no result makes the verdict `not measured` rather than `missed`. Absent and failed are different claims.
+- **Missing numbers carry their recipe.** Every gap renders as an em dash and appears in a table next to the command that fills it — the second half of hard rule 1, which asks for the command and not just the admission.
+- **The documents are pure functions of `results/`.** No build timestamp, so rebuilding twice produces identical bytes and a diff means a number actually moved. When each result was produced is already in its own manifest.
+- **The report cross-checks its own inputs.** Results accumulate over days; if they come from different commits, different config hashes, or a dirty tree, the README and the write-up say so. Nothing else in the pipeline would notice a table that mixes two systems.
+- **The gallery draws its prompts rather than choosing them** (seeded sample, ids written to `figures/gallery_<brand>.json`), and refuses any prompt whose base and LoRA images came from different seeds (hard rule 5). No scores are drawn on the figure: a composite under a thumbnail would be a metric reaching a document without passing through `write_result()`.
+
 ## 4. Design decisions to defend
 | Decision | Why | Alternative |
 |---|---|---|

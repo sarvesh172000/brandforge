@@ -2,7 +2,7 @@ PY ?= .venv/bin/python
 BRAND ?= a
 SET ?=
 
-.PHONY: setup check-data prompts train select gen-eval score leakage fast-path boards rating-set rating-images rating-app calibrate loop loop-log spotcheck-set spotcheck-app spotcheck test-cert sign test lint report resume-numbers
+.PHONY: setup check-data prompts train select gen-eval score leakage fast-path boards rating-set rating-images rating-app calibrate loop loop-log spotcheck-set spotcheck-app spotcheck test-cert sign test lint gallery report resume-numbers
 
 setup:
 	python3.11 -m venv .venv && .venv/bin/pip install -e ".[dev]"
@@ -73,7 +73,10 @@ test:
 lint:
 	$(PY) -m ruff check .
 
-report:
+gallery:            # per-brand base / LoRA / loop-accepted figure
+	$(PY) -m brandforge.report.gallery
+
+report:             # RESULTS.md + README table + galleries + WRITEUP.md
 	$(PY) scripts/make_report.py
 
 resume-numbers:
