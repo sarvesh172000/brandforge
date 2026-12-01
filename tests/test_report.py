@@ -227,6 +227,16 @@ def test_missing_report_names_the_command_for_each_gap(empty):
     assert N.missing_report(N.Results.load("nope"), []) != []
 
 
+def test_every_result_file_the_project_writes_names_its_command():
+    """A result nobody can attribute to a command is a result nobody can
+    reproduce, so `produced_by` has to cover every writer in the repo."""
+    for name in ("kit_stats", "ckpt_selection_a", "scores_val_a_lora", "evaluator_agreement",
+                 "lora_vs_base_macro", "loop_a", "spotcheck", "fast_path", "leakage",
+                 "c2pa", "neardup"):
+        assert N.produced_by(name) != "unknown", name
+    assert N.produced_by("ckpt_selection_b") == "make select"
+
+
 def test_nothing_is_missing_once_everything_has_run(full):
     assert N.missing_report(full, BRANDS) == []
 

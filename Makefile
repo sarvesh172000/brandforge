@@ -14,7 +14,7 @@ prompts:
 	$(PY) -m brandforge.data.prompts --config configs/default.yaml
 
 train:              # (GPU)
-	bash scripts/train_lora.sh $(BRAND)
+	PY=$(PY) bash scripts/train_lora.sh $(BRAND)
 
 select:             # (GPU)
 	$(PY) scripts/select_ckpt.py --brand $(BRAND)

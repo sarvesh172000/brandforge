@@ -49,6 +49,8 @@ src/brandforge/
   data/kit.py                   load + validate brand kits
   data/prompts.py               template-based prompt generator
   gen/pipeline.py               SDXL + LoRA (+LCM) loading, batched generation, timing
+  gen/train.py                  the LoRA training command, preflight, train_meta.json
+  gen/select.py                 checkpoint selection on val prompts
   eval/palette.py style.py align.py text.py safety.py composite.py
   loop/regenerate.py            verify-and-regenerate policy
   provenance/c2pa_sign.py       sign + read back
@@ -56,6 +58,6 @@ src/brandforge/
   human/rating_app.py           Gradio rating UI; writes ratings CSV
   serve/api.py                  FastAPI /generate, /brands, /health
   common/{stats,manifest}.py
-scripts/train_lora.sh, make_report.py
+scripts/train_lora.sh, select_ckpt.py, calibrate.py, make_report.py
 runs/ (gitignored)  results/  figures/
 ```

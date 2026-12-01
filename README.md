@@ -13,20 +13,19 @@ It mirrors what Firefly Enterprise / Foundry sells: custom models trained on IP 
 
 ## Status
 
-**Built and tested, with two gaps. Nothing has been run.** 14 of the 16 tickets in
-[docs/05](docs/05_TASKS_FOR_CLAUDE_CODE.md) are implemented and tested, including both stretch
-items — the memorization index and the service. Two are not written: the LoRA training wrapper
-and checkpoint selection (T03, T06), so `make train` and `make select` fail today. 567 tests
-pass; 4 skip because they need EasyOCR, torch or Gradio, which live on the GPU box. Every
-module that needs model weights or a GPU takes its backend by injection, so the suite runs on a
-laptop with neither.
+**Build complete. Nothing has been run.** Every ticket in
+[docs/05](docs/05_TASKS_FOR_CLAUDE_CODE.md) is implemented and tested — T00 through T13, plus
+both stretch items, the memorization index and the service. 627 tests pass; 4 skip because they
+need EasyOCR, torch or Gradio, which live on the GPU box. Every module that needs model weights
+or a GPU takes its backend by injection, so the suite runs on a laptop with neither.
 
 | Piece | Code | Run by |
 |---|---|---|
 | Brand kits: schema, provenance gate, near-duplicate training images | [data/kit.py](src/brandforge/data/kit.py) | `make check-data` |
 | Seeded val/test prompt sets, disjoint from the training captions | [data/prompts.py](src/brandforge/data/prompts.py) | `make prompts` |
+| LoRA training command, preflight, `train_meta.json` | [gen/train.py](src/brandforge/gen/train.py), [scripts/train_lora.sh](scripts/train_lora.sh) | `make train` |
+| Checkpoint selection on val prompts, 3% CLIPScore guard | [gen/select.py](src/brandforge/gen/select.py) | `make select` |
 | SDXL + per-brand LoRA, LCM fast path, synchronized GPU timing | [gen/pipeline.py](src/brandforge/gen/pipeline.py) | `make gen-eval` |
-| LoRA training wrapper, checkpoint selection on val prompts | **not written** (T03, T06) | `make train`, `make select` |
 | Five evaluator signals and the gated composite | [eval/](src/brandforge/eval/) | `make score` |
 | Rating set, brand boards, blind rating app for 3 raters | [human/rating_app.py](src/brandforge/human/rating_app.py) | `make boards`, `make rating-set`, `make rating-app` |
 | Calibration on the calib half; agreement reported on heldout | [eval/calibrate.py](src/brandforge/eval/calibrate.py) | `make calibrate` |

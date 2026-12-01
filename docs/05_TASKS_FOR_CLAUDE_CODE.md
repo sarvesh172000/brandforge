@@ -4,11 +4,10 @@ Paste one prompt at a time; review the diff; run the done-check; commit.
 
 ## Where each ticket stands
 
-14 of the 16 tickets are code-complete and tested; **T03 and T06 are not written** —
-`scripts/train_lora.sh` and `scripts/select_ckpt.py` do not exist, so `make train` and `make
-select` fail. Two done-checks have actually been run and passed (T00, T13); T12, T14 and T15
-were exercised for real against stubbed model weights. Every other done-check needs something
-that is not code: the two brand kits, a GPU, or the three raters.
+All 16 tickets are code-complete and tested. Two done-checks have actually been run and
+passed (T00, T13); T12, T14 and T15 were exercised for real against stubbed model weights.
+Every other done-check needs something that is not code: the two brand kits, a GPU, or the
+three raters.
 
 The `**Status:**` line on each ticket separates the two claims, because "the code is written
 and tested on fixtures" and "the done-check passed on real data" are not the same statement
@@ -33,7 +32,7 @@ Also write_result("kit_stats", {images_per_brand: {...}, images_per_brand_min, l
 ### T03: LoRA training (GPU)
 > Write scripts/train_lora.sh wrapping the committed diffusers script (docs/03 §4) with the arguments in docs/06 §1, reading brand id and hyperparameters from configs/train.yaml. Checkpoints at 500/1000/1500. Save the exact command and git commit into runs/lora_<brand>/train_meta.json.
 **Done:** both brands trained; checkpoint folders exist.
-**Status:** **not written.** `scripts/train_lora.sh` does not exist and `make train` fails on a missing file. It needs the committed diffusers training script (docs/03 §4) wrapped with the arguments in docs/06 §1, reading `configs/train.yaml` (which does exist), checkpointing at 500/1000/1500, and writing the exact command plus the git commit to `runs/lora_<brand>/train_meta.json`.
+**Status:** code done — [gen/train.py](../src/brandforge/gen/train.py), [scripts/train_lora.sh](../scripts/train_lora.sh), [tests/test_train.py](../tests/test_train.py). The module builds the docs/06 §1 command from `configs/train.yaml`, runs the preflight that would otherwise cost an hour of GPU time to discover (kit validates, `metadata.jsonl` present, the downloaded diffusers script on disk — each failure naming its fix), and writes `runs/lora_<brand>/train_meta.json` with the exact argv, the run manifest and the script's SHA-256. The wrapper execs what the module prints, which is also what the metadata records. The done-check needs the brand kits, the diffusers script (docs/03 §4) and a GPU.
 
 ### T04: Generator
 > Implement gen/pipeline.py per design §3.4 (modes base/lora/lora_lcm, named adapters, batching, synchronized GPU timing, PNG + JSON sidecar). CLI: `python -m brandforge.gen.pipeline --brand a --mode lora --prompts prompts/val_a.jsonl --seed-index 0 --out runs/gen/val_a_lora`.
@@ -48,7 +47,7 @@ Also write_result("kit_stats", {images_per_brand: {...}, images_per_brand_min, l
 ### T06: Checkpoint selection + test generation (GPU)
 > Implement scripts/select_ckpt.py per design §3.3 on val prompts (temporary equal weights, palette+style mean, before calibration exists). Write results/ckpt_selection_{a,b}.json. Then generate G0 and G1 on test prompts with seed index 0 for both brands. Don't score test sets yet (calibration must come first).
 **Done:** selection files + test images exist.
-**Status:** **not written.** `scripts/select_ckpt.py` does not exist and `make select` fails on a missing file. It needs design §3.3's selection over val prompts — temporary equal weights on palette and style, before calibration exists — writing `results/ckpt_selection_{a,b}.json`. The second half of the ticket, generating G0 and G1 over the test prompts, is `make gen-eval` and is implemented.
+**Status:** code done — [gen/select.py](../src/brandforge/gen/select.py), [scripts/select_ckpt.py](../scripts/select_ckpt.py), [tests/test_select.py](../tests/test_select.py). Every checkpoint generates the val prompts at one matched seed, the ones whose mean CLIPScore falls more than 3% below base are dropped, and the highest provisional quality wins with ties to the earlier checkpoint; `results/ckpt_selection_<brand>.json` records every candidate and the rule. Quality is equal-weight palette and style with the hard gates zeroing an image, labelled provisional in the result, because no calibrated threshold exists yet. The choice is a pointer — `runs/lora_<brand>/selected.json`, read by `resolve_lora_path` — so no checkpoint is overwritten. The second half of the ticket, G0 and G1 over the test prompts, is `make gen-eval`. The done-check needs trained checkpoints and a GPU.
 
 ### T07: Rating set + app
 > Build the 120-image rating set from val prompts per design §3.6 (20 base / 30 LoRA / 10 other-brand LoRA per brand), with a stratified calib/heldout split saved to human/rating_set.csv. Implement human/rating_app.py (Gradio): brand board panel, image, 1–5 score, publishable yes/no, note; per-rater shuffle; blind to source; append to human/ratings.csv. Also generate human/brand_board_<id>.png (12 training images + palette swatches + rules text).

@@ -29,6 +29,7 @@ MISSING = "—"
 #: by `missing_report()`, so an absent number always comes with its recipe.
 PRODUCED_BY: tuple[tuple[str, str], ...] = (
     ("kit_stats", "make check-data"),
+    ("ckpt_selection", "make select"),
     ("scores_", "make score"),
     ("evaluator_params", "make calibrate"),
     ("evaluator_agreement", "make calibrate"),

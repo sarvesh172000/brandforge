@@ -24,6 +24,7 @@ and sidecar writing are all testable without a GPU or 7 GB of weights.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 from collections.abc import Callable, Iterator, Sequence
@@ -39,6 +40,7 @@ from brandforge.data.prompts import prompt_for_mode, read_jsonl
 GEN_DIR = Path("runs/gen")
 LORA_DIR = Path("runs")
 LCM_ADAPTER = "lcm"
+SELECTED_FILE = "selected.json"
 LCM_REPO = "latent-consistency/lcm-lora-sdxl"
 
 DEFAULT_MODE_SETTINGS = {
@@ -77,6 +79,7 @@ def mode_settings(
     *,
     adapter_weight: float | None = None,
     cfg: float | None = None,
+    adapter_name: str | None = None,
 ) -> ModeSettings:
     """Resolve a mode against `configs/default.yaml -> generation.modes`.
 
@@ -86,6 +89,12 @@ def mode_settings(
 
     `cfg` overrides the guidance scale for one call, which is what the fast-path
     sweep varies over {1.0, 1.5, 2.0} on val prompts (docs/02 §3.8).
+
+    `adapter_name` overrides which loaded adapter the brand slot uses, so one
+    pipeline can generate with several LoRAs for the *same* brand. Checkpoint
+    selection (T06) needs exactly that: `brand` still picks the kit, the
+    negative prompt and the trigger, while the weights come from one checkpoint
+    at a time.
     """
     if mode not in MODES:
         raise ValueError(f"unknown mode {mode!r}; expected one of {MODES}")
@@ -94,14 +103,15 @@ def mode_settings(
     weight = float(settings.get("adapter_weight", 1.0) if adapter_weight is None else adapter_weight)
     guidance = float(settings["cfg"] if cfg is None else cfg)
 
+    slot = adapter_name or f"brand_{brand}"
     if mode == "base":
         adapters: tuple[tuple[str, float], ...] = ()
         scheduler = "default"
     elif mode == "lora":
-        adapters = ((f"brand_{brand}", weight),)
+        adapters = ((slot, weight),)
         scheduler = "default"
     else:
-        adapters = ((f"brand_{brand}", weight), (LCM_ADAPTER, 1.0))
+        adapters = ((slot, weight), (LCM_ADAPTER, 1.0))
         scheduler = "lcm"
     return ModeSettings(mode, int(settings["steps"]), guidance, adapters, scheduler)
 
@@ -141,6 +151,32 @@ def default_lcm_scheduler(scheduler_config: Any) -> Any:
     from diffusers import LCMScheduler
 
     return LCMScheduler.from_config(scheduler_config)
+
+
+def resolve_lora_path(brand: str, lora_dir: Path = LORA_DIR) -> Path:
+    """Where brand `brand`'s LoRA weights actually live.
+
+    `runs/lora_<brand>/` holds the final-step weights. When `make select` (T06)
+    has run and picked an earlier checkpoint, it leaves `selected.json` there
+    naming that checkpoint, and everything downstream must load *that* -- the
+    whole point of selection is that the last step is not automatically the
+    best one. Selection is therefore non-destructive: it writes a pointer and
+    leaves every checkpoint on disk.
+    """
+    root = Path(lora_dir) / f"lora_{brand}"
+    pointer = root / SELECTED_FILE
+    if not pointer.exists():
+        return root
+    try:
+        chosen = Path(json.loads(pointer.read_text())["path"])
+    except (ValueError, KeyError, OSError) as exc:
+        raise ValueError(f"{pointer} is unreadable ({exc}); re-run `make select BRAND={brand}`") from exc
+    if not chosen.exists():
+        raise ValueError(
+            f"{pointer} points at {chosen}, which does not exist. "
+            f"Re-run `make select BRAND={brand}`, or delete the pointer to use the final step."
+        )
+    return chosen
 
 
 def cuda_sync() -> None:
@@ -238,18 +274,31 @@ class SdxlGenerator:
             name = f"brand_{brand}"
             if name in self._loaded_adapters:
                 continue
-            path = self.lora_dir / f"lora_{brand}"
+            path = resolve_lora_path(brand, self.lora_dir)
             if not path.exists():
                 raise ValueError(
                     f"no trained LoRA at {path}. Run `make train BRAND={brand}` first (T03)."
                 )
-            self.pipe.load_lora_weights(str(path), adapter_name=name)
-            self._loaded_adapters.add(name)
+            self.load_adapter(name, path)
         if with_lcm and LCM_ADAPTER not in self._loaded_adapters:
             self.pipe.load_lora_weights(
                 (self.config.get("models") or {}).get("lcm_lora", LCM_REPO), adapter_name=LCM_ADAPTER
             )
             self._loaded_adapters.add(LCM_ADAPTER)
+
+    def load_adapter(self, name: str, path: Path) -> None:
+        """Load one LoRA under an explicit adapter name.
+
+        Checkpoint selection loads several LoRAs for the same brand -- one per
+        checkpoint -- so the adapter name cannot be derived from the brand id.
+        """
+        path = Path(path)
+        if not path.exists():
+            raise ValueError(f"no LoRA weights at {path}")
+        if name in self._loaded_adapters:
+            return
+        self.pipe.load_lora_weights(str(path), adapter_name=name)
+        self._loaded_adapters.add(name)
 
     # -- mode selection ----------------------------------------------------- #
     def apply_mode(self, settings: ModeSettings) -> None:
@@ -284,9 +333,13 @@ class SdxlGenerator:
         attempt: int = 1,
         adapter_weight: float | None = None,
         cfg: float | None = None,
+        adapter_name: str | None = None,
     ) -> list[GenResult]:
         """Generate one image per prompt record, batched, with timed GPU work."""
-        settings = mode_settings(mode, brand, self.config, adapter_weight=adapter_weight, cfg=cfg)
+        settings = mode_settings(
+            mode, brand, self.config,
+            adapter_weight=adapter_weight, cfg=cfg, adapter_name=adapter_name,
+        )
         self.apply_mode(settings)
         kit = load_kit(brand, self.brands_dir)
 

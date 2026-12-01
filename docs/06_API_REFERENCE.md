@@ -16,6 +16,8 @@ accelerate launch scripts/train_text_to_image_lora_sdxl.py \
   --validation_prompt "bfa style, red running shoe on wet asphalt" \
   --output_dir runs/lora_a
 ```
+`make train BRAND=a` builds exactly this command from `configs/train.yaml` (`brandforge.gen.train`), runs its preflight checks and records the argv, the run manifest and the training script's SHA-256 in `runs/lora_a/train_meta.json`; the flags below are the reference it generates against.
+
 `--train_data_dir` loads with the HF ImageFolder loader and **requires `metadata.jsonl`** (`{"file_name": ..., "text": ...}`) in that folder. The final LoRA is saved to `--output_dir` via `save_lora_weights` (a `.safetensors` file); intermediate checkpoints go to `checkpoint-<step>/`. `brands/a/train/` holds only images + metadata.jsonl; `brand.yaml` and `provenance.csv` live one level up so the ImageFolder loader never sees them. If `--image_column image` errors in your version, drop the flag (`image` is the ImageFolder default).
 
 ## 2. Inference: SDXL + brand LoRA (+ LCM-LoRA)
