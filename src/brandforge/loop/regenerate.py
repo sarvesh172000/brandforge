@@ -367,10 +367,17 @@ def run_brand(
     max_attempts: int = MAX_ATTEMPTS,
     limit: int | None = None,
     resume: bool = True,
+    mode: str = "lora",
     sync: Callable[[], None] = cuda_sync,
     clock: Callable[[], float] | None = None,
 ) -> LoopOutcome:
-    """Up to `max_attempts` rounds over every test prompt for one brand."""
+    """Up to `max_attempts` rounds over every test prompt for one brand.
+
+    `mode` exists for the service (docs/02 §3.11), which runs one request
+    through this same function rather than reimplementing the policy: a request
+    may ask for the fast path. The batch loop always uses `lora`, because G3 is
+    defined against G1.
+    """
     config = config or {}
     loop_cfg = config.get("loop") or {}
     style_step = float(loop_cfg.get("style_weight_step", 0.1))
@@ -403,7 +410,8 @@ def run_brand(
         round_states = {pid: s for pid, s in pending.items() if s.attempt == attempt}
         if not round_states:
             continue
-        generate_round(generator, list(round_states.values()), brand, out_dir / f"attempt{attempt}", attempt)
+        generate_round(generator, list(round_states.values()), brand,
+                       out_dir / f"attempt{attempt}", attempt, mode=mode)
         new_records, still_pending, newly_accepted = judge_round(
             scorer, out_dir / f"attempt{attempt}", round_states, params, kit, attempt,
             style_step=style_step, style_max=style_max, max_attempts=max_attempts,

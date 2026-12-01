@@ -66,3 +66,8 @@ Also write_result("kit_stats", {images_per_brand: {...}, images_per_brand_min, l
 > Implement retrieval/index.py per design §3.10: a SigLIP index over each brand's training images, θ calibrated on augmented training images vs val generations, and the share of test generations flagged → neardup.json (keys theta, flagged_macro, flagged_lora_macro, flagged_base_macro, top_matches).
 **Done:** `neardup.json` exists; the base-model control is reported at the same θ; the ten closest pairs can be opened and looked at.
 **Order:** `make gen-eval` and `make rating-images` first — θ is fitted against the val generations and reported on the test sets. No GPU is needed beyond the embeddings, and those come from the same content-hashed cache `make score` already filled, so `make neardup` on an already-scored project is close to free.
+
+### T15 (stretch): Service
+> Implement serve/api.py per design §3.11: `POST /generate {brand_id, prompt, mode, max_attempts}` → image path, accepted, attempts, scores, gpu_seconds, c2pa; `GET /brands`; `GET /health`. The request must go through `loop.regenerate.run_brand`, not a second copy of the policy.
+**Done:** `make serve` answers all three endpoints; an accepted image comes back signed and verified; a request that never passes returns no `image_path`.
+**Order:** `make calibrate` first — the service refuses to start without a frozen threshold. `make test-cert` if you want `c2pa: true`; without credentials the service still serves images and reports `c2pa: false`.

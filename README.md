@@ -7,6 +7,7 @@
 - few-step inference via LCM-LoRA
 - C2PA Content Credentials on every output
 - a near-duplicate index over the training images, so "is the LoRA copying?" has a number
+- a FastAPI service that runs one request through that same loop
 
 It mirrors what Firefly Enterprise / Foundry sells: custom models trained on IP the customer owns, with brand safety and provenance.
 
@@ -14,9 +15,9 @@ It mirrors what Firefly Enterprise / Foundry sells: custom models trained on IP 
 
 **Code complete, no results.** The data loader, prompt sets, generator, all five evaluator
 signals, calibration, the regenerate loop, leakage, the fast-path benchmark, the human rating
-and spot-check apps, C2PA signing, the memorization check and the report are implemented and
-tested (538 tests). Every module that needs model weights or a GPU takes its backend by
-injection, so the suite runs without either.
+and spot-check apps, C2PA signing, the memorization check, the service and the report are
+implemented and tested (567 tests). Every module that needs model weights or a GPU takes its
+backend by injection, so the suite runs without either.
 
 Nothing has been *run* on real data. Three things are needed and none of them is code: the two
 brand kits ([docs/03](docs/03_DATA_AND_ENVIRONMENT.md) §3), a GPU, and three human raters.

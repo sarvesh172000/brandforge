@@ -131,6 +131,15 @@ How this is implemented (`brandforge.retrieval.index`):
 ### 3.11 Service (`serve/api.py`)
 `POST /generate {brand_id, prompt, mode="lora", max_attempts=3}` → `{image_path, accepted, attempts, scores, gpu_seconds, c2pa: true}` · `GET /brands`.
 
+How this is implemented (`brandforge.serve.api`):
+- **It calls `run_brand`, the loop the batch pipeline runs.** A request is written as a one-prompt file and handed to the same function `make loop` drives over 200 prompts, so the service cannot develop a second retry policy for the measured one to drift from. The only addition to the loop was a `mode` argument, so a request can ask for the fast path.
+- **It refuses to start without frozen evaluator parameters.** Uncalibrated, every image comes back undecided, and a service that answered `accepted: true` to an undecided image would be the worst failure available here. The error names `make calibrate`.
+- **`c2pa` is true only after the file has been read back** and its assertion compared field by field with the attempt record — the same discipline as `make sign`, not "we called the signer". A signing failure is reported in `c2pa_note` and does not discard the image: the generation succeeded and the caller should hear both facts.
+- **A request that never passed returns `image_path: null`.** The best attempt is on disk and named in `flagged_image_path`, but the field a caller will treat as the result stays empty unless the loop accepted one.
+- **Generation is serialized behind a lock.** `set_adapters` is pipeline-wide state; two concurrent requests for different brands on one pipeline would race over which adapter is active and the loser would be served another brand's style. One GPU, one request at a time — queueing and batching across requests is the first thing to build next.
+- `extra="forbid"` on the request model, so a client that misspells `max_attempts` gets a 422 rather than three attempts it did not ask for. `mode` accepts `lora` and `lora_lcm` only: `base` is a research baseline with no adapter, where the loop's style fix would raise a weight nothing reads.
+- The response echoes the seed it used, and seeds are consecutive from it, so a caller can reproduce a result exactly — the only way a bug report about a generated image can be acted on.
+
 ### 3.12 Report (`report/*.py`)
 `make report` is the only writer of `RESULTS.md`, the README results block, `figures/gallery_<brand>.png` and `WRITEUP.md`, and it writes all four from `results/*.json`.
 

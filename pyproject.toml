@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff"]
+dev = ["pytest", "ruff", "httpx"]   # httpx: fastapi.testclient drives the app through it
 
 [build-system]
 requires = ["setuptools>=68"]

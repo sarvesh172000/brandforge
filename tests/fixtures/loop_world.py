@@ -69,15 +69,31 @@ class ScriptedScorer:
     runs past the end of its script.
     """
 
-    def __init__(self, plan: dict[str, list[str]] | None = None, default: str = "pass") -> None:
+    def __init__(
+        self,
+        plan: dict[str, list[str]] | None = None,
+        default: str | list[str] = "pass",
+    ) -> None:
         self.plan = plan or {}
         self.default = default
         self.calls: list[Path] = []
 
+    @property
+    def default(self) -> list[str]:
+        """The script for a request the plan does not name.
+
+        A property because assigning a bare string after construction is the
+        natural thing to write, and a string is also a sequence -- without this
+        it would silently script the attempts "p", "a", "s"...
+        """
+        return self._default
+
+    @default.setter
+    def default(self, value: str | list[str]) -> None:
+        self._default = [value] if isinstance(value, str) else list(value)
+
     def verdict(self, prompt_id: str, attempt: int) -> str:
-        script = self.plan.get(prompt_id)
-        if not script:
-            return self.default
+        script = self.plan.get(prompt_id) or self.default
         return script[min(attempt, len(script)) - 1]
 
     def __call__(self, set_dir: Path) -> pd.DataFrame:

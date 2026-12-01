@@ -36,6 +36,7 @@ make loop             # verify-and-regenerate on test prompts (GPU)
 make spotcheck-app    # human spot-check of accepted loop outputs
 make sign             # C2PA-sign outputs + verify
 make neardup          # memorization check: near-dup index + base-model control
+make serve            # FastAPI /generate, one request through the same loop (GPU)
 make test | make report | make resume-numbers
 ```
 
@@ -53,7 +54,7 @@ src/brandforge/
   provenance/c2pa_sign.py       sign + read back
   retrieval/index.py            SigLIP + FAISS near-dup / memorization check
   human/rating_app.py           Gradio rating UI; writes ratings CSV
-  serve/api.py                  FastAPI /generate
+  serve/api.py                  FastAPI /generate, /brands, /health
   common/{stats,manifest}.py
 scripts/train_lora.sh, make_report.py
 runs/ (gitignored)  results/  figures/

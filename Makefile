@@ -2,7 +2,7 @@ PY ?= .venv/bin/python
 BRAND ?= a
 SET ?=
 
-.PHONY: setup check-data prompts train select gen-eval score leakage fast-path boards rating-set rating-images rating-app calibrate loop loop-log spotcheck-set spotcheck-app spotcheck test-cert sign neardup test lint gallery report resume-numbers
+.PHONY: setup check-data prompts train select gen-eval score leakage fast-path boards rating-set rating-images rating-app calibrate loop loop-log spotcheck-set spotcheck-app spotcheck test-cert sign neardup serve test lint gallery report resume-numbers
 
 setup:
 	python3.11 -m venv .venv && .venv/bin/pip install -e ".[dev]"
@@ -69,6 +69,9 @@ sign:
 
 neardup:            # memorization check: near-duplicate index over the training images
 	$(PY) -m brandforge.retrieval.index
+
+serve:              # (GPU) FastAPI service on 127.0.0.1:8000; CERTS=... KEY=... to sign
+	$(PY) -m brandforge.serve.api $(if $(CERTS),--certs $(CERTS) --key $(KEY),)
 
 test:
 	$(PY) -m pytest -q
