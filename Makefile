@@ -2,7 +2,7 @@ PY ?= .venv/bin/python
 BRAND ?= a
 SET ?=
 
-.PHONY: setup check-data prompts train select gen-eval score leakage fast-path boards rating-set rating-images rating-app calibrate loop loop-log spotcheck-app sign test lint report resume-numbers
+.PHONY: setup check-data prompts train select gen-eval score leakage fast-path boards rating-set rating-images rating-app calibrate loop loop-log spotcheck-set spotcheck-app spotcheck sign test lint report resume-numbers
 
 setup:
 	python3.11 -m venv .venv && .venv/bin/pip install -e ".[dev]"
@@ -52,8 +52,14 @@ leakage:
 fast-path:          # (GPU) tune LCM CFG on val, then time G1 vs G2
 	$(PY) -m brandforge.gen.fast_path --tune
 
+spotcheck-set:      # sample 50 delivered images for the blind spot-check
+	$(PY) -m brandforge.human.spotcheck --build
+
 spotcheck-app:
 	$(PY) -m brandforge.human.rating_app --mode spotcheck
+
+spotcheck:          # majority-publishable rate with a Wilson CI
+	$(PY) -m brandforge.human.spotcheck --report
 
 sign:
 	$(PY) -m brandforge.provenance.c2pa_sign --all

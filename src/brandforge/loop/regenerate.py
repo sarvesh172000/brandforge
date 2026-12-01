@@ -24,12 +24,13 @@ import argparse
 import json
 import sys
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import pandas as pd
 
 from brandforge.common.manifest import write_result
+from brandforge.common.sidecar import Sidecar
 from brandforge.common.stats import ratio_bootstrap_ci, wilson_ci
 from brandforge.data.kit import BRANDS_DIR, CONFIG_PATH, BrandKit, load_config, load_kit
 from brandforge.data.prompts import OUT_DIR as PROMPTS_DIR
@@ -326,20 +327,30 @@ def best_attempt(log: Sequence[AttemptRecord], prompt_id: str) -> AttemptRecord:
 
 
 def link_accepted(accepted: dict[str, AttemptRecord], out_dir: Path) -> Path:
-    """Gather the accepted images under one directory, for T11 and `make sign`."""
+    """Gather the accepted images under one directory, for T11 and `make sign`.
+
+    The image is linked; the sidecar is **rewritten** rather than linked,
+    because a sidecar names the file it describes. An image accepted on attempt
+    two is `test_a_0000_a2.png` in `attempt2/` and `test_a_0000.png` here, and a
+    copied sidecar would point at a file that does not exist in this directory
+    -- which `read_set()` is entitled to assume it does.
+    """
     target = Path(out_dir) / ACCEPTED_DIR
     target.mkdir(parents=True, exist_ok=True)
     for record in accepted.values():
         source = Path(record.image).resolve()
-        for suffix in (".png", ".json"):
-            src = source.with_suffix(suffix)
-            dst = target / f"{record.prompt_id}{suffix}"
-            if dst.exists() or not src.exists():
-                continue
+        if not source.exists():
+            continue
+        delivered = f"{record.prompt_id}.png"
+        link = target / delivered
+        if not link.exists():
             try:
-                dst.symlink_to(src)
+                link.symlink_to(source)
             except OSError:  # pragma: no cover - platform dependent
-                dst.write_bytes(src.read_bytes())
+                link.write_bytes(source.read_bytes())
+        sidecar = source.with_suffix(".json")
+        if sidecar.exists():
+            replace(Sidecar.read(sidecar), image=delivered).write(target)
     return target
 
 

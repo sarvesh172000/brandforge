@@ -52,6 +52,7 @@ Also write_result("kit_stats", {images_per_brand: {...}, images_per_brand_min, l
 
 ### T11: Spot-check
 > Sample 50 accepted loop images (25/brand, seeded), launch the rating app in spot-check mode (publishable yes/no only), compute the majority-publishable rate with a Wilson CI → spotcheck.json.
+**Order:** `make loop` first. Then `make spotcheck-set`, `make spotcheck-app` for each rater (`?rater=r1`, `r2`, ...), and `make spotcheck` to write the result. Re-running `--report` as ratings arrive is safe; it says how many images still need a second rater.
 
 ### T12: C2PA
 > Implement provenance/c2pa_sign.py following docs/06 §7 and the copied official example in docs/c2pa_examples. Sign all delivered loop images as JPEG; read each back; verify the custom assertion matches the attempt log → c2pa.json (coverage, failures). Document the test-certificate caveat in README.

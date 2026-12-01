@@ -123,3 +123,29 @@ def test_spearman_refuses_unusable_input():
         spearman_ci([1, 2], [1, 2])
     with pytest.raises(ValueError, match="one of them is constant"):
         spearman_ci([1, 1, 1, 1], [1, 2, 3, 4])
+
+
+def test_krippendorff_alpha_is_none_when_it_is_undefined():
+    """Alpha divides by expected disagreement. One rater, or one value across
+    the whole matrix, leaves nothing to divide by -- and both are real
+    outcomes, not bugs: a spot-check everyone passes looks exactly like this.
+    The package raises on them, which would lose a run's numbers at the last
+    step, so they come back as null instead.
+    """
+    import numpy as np
+
+    from brandforge.common.stats import krippendorff_alpha
+
+    assert krippendorff_alpha([[1, 1, 1, 1]], "nominal") is None          # one rater
+    assert krippendorff_alpha([[1, 1], [1, 1]], "nominal") is None        # one value
+    assert krippendorff_alpha([[1, np.nan], [np.nan, 1]], "nominal") is None
+
+    with pytest.raises(ValueError, match="raters x items"):
+        krippendorff_alpha([1, 2, 3])
+
+
+def test_krippendorff_alpha_is_one_when_the_raters_agree():
+    from brandforge.common.stats import krippendorff_alpha
+
+    data = [[1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]
+    assert krippendorff_alpha(data, "ordinal") == pytest.approx(1.0)

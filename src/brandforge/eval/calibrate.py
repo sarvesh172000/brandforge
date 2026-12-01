@@ -30,6 +30,7 @@ import pandas as pd
 
 from brandforge.common.manifest import write_result
 from brandforge.common.stats import (
+    krippendorff_alpha,
     paired_bootstrap_diff,
     ratio_bootstrap_ci,
     spearman_ci,
@@ -118,7 +119,6 @@ def inter_rater_reliability(ratings_path: Path, item_ids: list[str]) -> dict:
     mean rating, which is what makes a modest evaluator rho interpretable
     (docs/04 §2, "human-adjusted ceiling").
     """
-    import krippendorff
     from scipy.stats import spearmanr
 
     scores = rater_matrix(ratings_path, item_ids, "score")
@@ -138,12 +138,8 @@ def inter_rater_reliability(ratings_path: Path, item_ids: list[str]) -> dict:
     return {
         "n_raters": len(raters),
         "raters": raters,
-        "krippendorff_alpha": float(
-            krippendorff.alpha(reliability_data=scores, level_of_measurement="ordinal")
-        ),
-        "krippendorff_alpha_publishable": float(
-            krippendorff.alpha(reliability_data=publishable, level_of_measurement="nominal")
-        ),
+        "krippendorff_alpha": krippendorff_alpha(scores, "ordinal"),
+        "krippendorff_alpha_publishable": krippendorff_alpha(publishable, "nominal"),
         "pairwise_rater_rho": pairwise,
         "mean_pairwise_rater_rho": float(np.mean(values)) if values else None,
     }

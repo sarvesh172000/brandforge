@@ -96,6 +96,29 @@ def paired_bootstrap_diff(
     }
 
 
+def krippendorff_alpha(data, level_of_measurement: str = "ordinal") -> float | None:
+    """Krippendorff's alpha over a (raters x items) matrix, or None if undefined.
+
+    Alpha is a ratio of observed to expected disagreement, so it needs at least
+    two raters and at least two distinct values somewhere in the data. Both
+    degenerate cases are real outcomes, not bugs: a spot-check where every
+    delivered image is rated publishable by everyone is the result you hope
+    for, and it has no expected disagreement to divide by. The `krippendorff`
+    package raises on them, which would lose a whole run's numbers at the last
+    step, so they are checked here and reported as null.
+    """
+    import krippendorff
+
+    matrix = np.asarray(data, dtype=float)
+    if matrix.ndim != 2:
+        raise ValueError(f"krippendorff_alpha needs a (raters x items) matrix, got {matrix.shape}")
+    present = matrix[np.isfinite(matrix)]
+    if matrix.shape[0] < 2 or np.unique(present).size < 2:
+        return None
+    alpha = float(krippendorff.alpha(reliability_data=matrix, level_of_measurement=level_of_measurement))
+    return alpha if np.isfinite(alpha) else None
+
+
 def ratio_bootstrap_ci(
     numerator: Sequence[float],
     denominator: Sequence[float],

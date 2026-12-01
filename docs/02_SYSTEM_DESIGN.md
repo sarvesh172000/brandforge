@@ -76,6 +76,8 @@ Use diffusers' `train_text_to_image_lora_sdxl.py` (exact command in docs/06 §1)
 - Blinding is enforced by what the app can serve, not by habit: images go out through `human/.stage/<digest>.png` links, because the real path is `runs/gen/val_a_cross_b/val_a_0007.png` and a browser puts that in the DOM.
 - Rubric anchors: 5 = could run in the brand's campaign as is; 3 = right feel but off-palette or wrong treatment; 1 = clearly not this brand or unusable.
 - A separate spot-check set: 50 loop-**accepted** test images (25 per brand), rated publishable yes/no by at least 2 raters.
+  - Sampled from the loop's own `accepted/` directory, so the images rated are the ones the system delivered — not a re-render, and not the best attempt of a request that was never accepted. An item counts only once at least two people have judged it; a single vote is one person's opinion, not a majority.
+  - Reported beside the majority rate: the unanimous share (a 3-of-3 yes and a 2-of-3 yes are different evidence), per-brand rates, rater agreement, and the prompt ids of delivered images people would **not** publish — which is what the write-up looks up in the attempt log to say what the evaluator missed.
 
 ### 3.7 Regenerate loop (`loop/regenerate.py`)
 ```
@@ -93,7 +95,7 @@ How this is implemented (`brandforge.loop`):
 - **A fix never edits the request.** The palette words go into `prompt_extra`, which the pipeline appends to what it *sends*; `prompt` stays the user's text, because that is what CLIPScore is measured against. Fold the fix into the request and the evaluator grades the image against our own patch, and alignment drifts upward with every retry.
 - **"Score" is not an actionable reason.** `decide()` reports one reason for a sub-threshold composite; the loop instead names the signals that came in below the mean calibration saw, and if none did, the weakest one — so a retry always changes something rather than redrawing identical inputs. A runtime check refuses a next attempt that would repeat the last one.
 - **A style fix regroups the batch.** `set_adapters` is a pipeline-wide switch, so requests the loop pushed to a higher LoRA weight are generated as their own group.
-- **`attempts.jsonl` is the authoritative record.** Replaying it rebuilds exactly where the loop was, which is what `--resume` does; because the fixes are deterministic in (state, reasons), a resumed run cannot diverge from an uninterrupted one. Accepted images are gathered under `accepted/` so the spot-check and signing do not have to walk three attempt directories.
+- **`attempts.jsonl` is the authoritative record.** Replaying it rebuilds exactly where the loop was, which is what `--resume` does; because the fixes are deterministic in (state, reasons), a resumed run cannot diverge from an uninterrupted one. Accepted images are gathered under `accepted/` so the spot-check and signing do not have to walk three attempt directories; the image is linked but its sidecar is **rewritten** to name the delivered file, because an image accepted on attempt two is `test_a_0000_a2.png` upstream and `test_a_0000.png` here, and a sidecar that named the wrong file would mislead everything that reads that directory.
 
 ### 3.8 Fast path
 `lora_lcm` mode: LCM-LoRA + brand LoRA via `set_adapters`, 4 steps, CFG 1.0–2.0 (tune on val). Measure images/s and p95 per-image latency at batch 1 and batch 4; pass rate on test prompts vs the 30-step LoRA.
