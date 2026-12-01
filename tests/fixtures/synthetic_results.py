@@ -97,6 +97,31 @@ def full_payloads(brands=("a", "b")) -> dict[str, dict]:
             "tamper_detected": True, "signer_trusted": False,
             "validation_states": {"Valid": 364}, "failures": [],
         }),
+        "neardup": result("neardup", {
+            "backend": "faiss 1.16.0",
+            "n_train_images": {b: 30 for b in brands},
+            "theta": 0.9312,
+            "calibration": {
+                "theta": 0.9312, "theta_chosen_on": "val",
+                "precision": 0.94, "recall": 0.97, "f1": 0.95, "auroc": 0.991,
+                "n_positives": 180, "n_negatives": 80,
+                "positive_similarity_mean": 0.97, "negative_similarity_mean": 0.61,
+                "negatives_flagged": 0.05,
+            },
+            "flagged_lora_macro": wilson(0.015, n=400),
+            "flagged_base_macro": wilson(0.0, n=400),
+            "flagged_macro": 0.015,
+            "top_matches": [
+                {"set": "test_a_lora", "brand": "a", "image": "test_a_0042.png",
+                 "prompt_id": "test_a_0042", "train_image": "train_07.png", "similarity": 0.962},
+            ],
+            **{f"flagged_{b}_lora": {"n_images": 200, "n_flagged": 3, "flagged": wilson(0.015),
+                                     "similarity_mean": 0.58, "similarity_max": 0.96}
+               for b in brands},
+            **{f"flagged_{b}_base": {"n_images": 200, "n_flagged": 0, "flagged": wilson(0.0),
+                                     "similarity_mean": 0.41, "similarity_max": 0.72}
+               for b in brands},
+        }),
         # Not a result: frozen parameters, no metrics key. The report must skip it.
         "evaluator_params": {"weights": [0.5, 0.3, 0.2], "threshold": 1.1},
     }

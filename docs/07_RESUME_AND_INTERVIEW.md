@@ -16,6 +16,7 @@
 | `LCM_SPEEDUP` | `fast_path` → `metrics.speedup_b1` |
 | `LCM_PASS_DROP` | `fast_path` → `metrics.pass_drop_points` |
 | `LEAKAGE` | `leakage` → `metrics.leakage_macro` (×100) |
+| `NEARDUP_FLAGGED` | `neardup` → `metrics.flagged_macro` (×100), the share of test generations flagged as near-duplicates of a training image at the calibrated θ |
 
 ## 2. Resume entry (fill from the output above)
 ```latex
@@ -41,5 +42,5 @@ That's 3 bullets of about 2 lines each, the same footprint as the preview you re
 6. **How did you choose τ, and what's the precision/recall trade-off?** (F1 on calib; quote held-out P/R.)
 7. **How would you scale to 1,000 brands?** (Adapter hot-swapping/caching; per-brand evaluator references precomputed; batch requests by adapter; storage per LoRA is MBs.)
 8. **Where does cost per accepted image go, and how would you cut it?** (Retry rate × per-attempt cost; LCM path; early-exit evaluation that runs the cheap gates first; batching.)
-9. **Memorization: how do you know the LoRA isn't copying training images?** (Near-dup index with calibrated θ, if built; otherwise name it as next work.)
+9. **Memorization: how do you know the LoRA isn't copying training images?** A SigLIP index over each brand's training images; a generation is flagged when its nearest training image is within θ. Quote `NEARDUP_FLAGGED` with the **base-model control** beside it — base images cannot have memorized anything, so their flag rate is the floor θ imposes. Then volunteer the two bounds before they are asked for: θ is fitted against *augmented* training images, which are easier than a real reconstruction, and against negatives assumed not to be copies.
 10. **What would you change for video (Prashant's area)?** (Temporal consistency checks, per-frame plus clip-level style, cost per second of video.)

@@ -120,6 +120,14 @@ How this is implemented (`brandforge.provenance.c2pa_sign`), with four things fo
 ### 3.10 (Stretch) Near-duplicate / memorization index (`retrieval/index.py`)
 FAISS `IndexFlatIP` over normalized SigLIP embeddings of each brand's training images. Flag a generated image if max cosine ≥ θ. Calibrate θ with positives = augmented copies of training images (random crop 80–95%, flip, ±10% brightness) and negatives = val generations; report precision/recall at the chosen θ and the % of test generations flagged.
 
+How this is implemented (`brandforge.retrieval.index`):
+- **The base-model set is the control.** The same θ is applied to the brand's G0 images, which were generated without the adapter and therefore cannot have memorized the brand's training set. Their flag rate is the floor θ imposes — anything they trip is θ measuring "looks like this brand" rather than "copies this image". Without it a 3% flag rate on G1 has nothing to be 3% *above*.
+- **Two bounds, both stated in the write-up rather than discovered by a reader.** The positives are augmented training images, which are easier to catch than a model's imperfect reconstruction, so recall at θ is an upper bound; the negatives are val generations *assumed* not to be copies, so a model that does memorize pushes θ up and makes the detector miss more.
+- **θ is fitted on val and reported on test** (hard rule 4), and the tie-break is the opposite of the evaluator's: `eval/calibrate.py` breaks a tie toward precision because a false accept ships a bad image, while here it goes toward recall, because a missed copy is a legal problem and a false flag costs a review.
+- **The numpy fallback is exact, not approximate.** `IndexFlatIP` is exhaustive, so the no-faiss path computes the same inner products; a test asserts the two agree. A memorization check that silently degraded to an approximate search would be worse than no check.
+- **faiss pads a short result with id `-1`**, and `paths[-1]` is a real training image, so hits are masked on the id and never on the sentinel score.
+- The ten closest (generation, training image) pairs go into `neardup.json`. A flag rate cannot distinguish a copied composition from a shared backdrop; somebody has to open the pairs.
+
 ### 3.11 Service (`serve/api.py`)
 `POST /generate {brand_id, prompt, mode="lora", max_attempts=3}` → `{image_path, accepted, attempts, scores, gpu_seconds, c2pa: true}` · `GET /brands`.
 

@@ -61,3 +61,8 @@ Also write_result("kit_stats", {images_per_brand: {...}, images_per_brand_min, l
 ### T13: Report
 > `make report`; README results table from JSON; a gallery figure (per brand, 4 test prompts × [base, LoRA, loop-accepted]); WRITEUP.md with design, results, the circularity discussion, limitations (base-model training data, test certs, small rater pool), and `make resume-numbers` output.
 **Order:** anything, at any point. `make report` is the one target that is safe to run at every stage of the project: with an empty `results/` it writes the real documents with every cell marked not measured and every gap paired with the command that fills it. Run it after each experiment; the documents are a pure function of `results/`, so `git diff` after a rebuild shows exactly which numbers moved. `make gallery` alone rebuilds just the figures, and needs `make gen-eval` and `make loop` to have produced images.
+
+### T14 (stretch): Near-duplicate / memorization index
+> Implement retrieval/index.py per design §3.10: a SigLIP index over each brand's training images, θ calibrated on augmented training images vs val generations, and the share of test generations flagged → neardup.json (keys theta, flagged_macro, flagged_lora_macro, flagged_base_macro, top_matches).
+**Done:** `neardup.json` exists; the base-model control is reported at the same θ; the ten closest pairs can be opened and looked at.
+**Order:** `make gen-eval` and `make rating-images` first — θ is fitted against the val generations and reported on the test sets. No GPU is needed beyond the embeddings, and those come from the same content-hashed cache `make score` already filled, so `make neardup` on an already-scored project is close to free.

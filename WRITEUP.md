@@ -163,7 +163,11 @@ Fail-reason counts are not measured yet (`make loop`). They are the most useful 
   development certificate by design, which is why this says no; §5 explains what that
   does and does not cost.
 
-### 3.5 Gallery
+### 3.5 Memorisation
+
+Not measured yet (`make neardup`). The index is implemented ([docs/02](docs/02_SYSTEM_DESIGN.md) §3.10); it needs the training images, the val generations it calibrates against, and the test sets.
+
+### 3.6 Gallery
 
 - Brand A: no figure yet. `make gallery` builds it once `make gen-eval` and `make loop` have produced images.
 - Brand B: no figure yet. `make gallery` builds it once `make gen-eval` and `make loop` have produced images.
@@ -231,11 +235,12 @@ with rules that are harder to express as a palette and a centroid than these are
 adapter; the pass-rate comparison is paired across prompts and seeds, but the speedup is
 not an average over brands.
 
-**Memorisation is not measured.** The SigLIP + FAISS near-duplicate index that would check
-whether a LoRA reproduces its training images is designed ([docs/02](docs/02_SYSTEM_DESIGN.md)
-§3.10) and not built. Until it exists, the project cannot answer "is this copying?" — the
-right answer in an interview is to name it as the next piece of work, not to wave at the
-pass rate.
+**Memorisation is implemented but not measured.** The SigLIP + FAISS near-duplicate
+index that checks whether a LoRA reproduces its training images is built
+([docs/02](docs/02_SYSTEM_DESIGN.md) §3.10) and has never been run, because it needs
+the training images and the generations. Until `make neardup` has run, this project
+cannot answer "is this copying?" — and the honest answer to the question is the
+command, not the architecture.
 
 ## 6. Reproducing it
 
@@ -277,6 +282,7 @@ Not run yet, and what would produce each one:
 | `results/lora_vs_base_a.json` | `make calibrate` |
 | `results/lora_vs_base_b.json` | `make calibrate` |
 | `results/lora_vs_base_macro.json` | `make calibrate` |
+| `results/neardup.json` | `make neardup` |
 | `results/spotcheck.json` | `make spotcheck` |
 
 ## 7. Resume numbers
@@ -299,6 +305,7 @@ LCM_SPEEDUP            MISSING (no results/fast_path.json — run `make fast-pat
 LCM_PASS_DROP          MISSING (no results/fast_path.json — run `make fast-path`)
 LEAKAGE                MISSING (no results/leakage.json — run `make leakage`)
 C2PA_COVERAGE          MISSING (no results/c2pa.json — run `make sign`)
+NEARDUP_FLAGGED        MISSING (no results/neardup.json — run `make neardup`)
 ```
 
 Each placeholder names a result file and a key inside it

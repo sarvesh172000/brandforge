@@ -26,6 +26,7 @@
 | | Computed from the scored table alone: `palette_other` and `style_other` are already what the strongest *competing* brand would say, because T05 scores every image against every configured brand. Only those two signals are swapped — the gates and CLIPScore are brand-independent. `leakage_macro` pools images, not per-brand rates. |  |
 | C2PA coverage | share of delivered files whose manifest reads back with the expected custom assertion | `c2pa.json` |
 | (stretch) Memorization | share of test generations flagged near-duplicate of training images at calibrated θ; θ precision/recall | `neardup.json` |
+| | Reported with the **base-model flag rate at the same θ** as a control: G0 images were generated without the adapter, so they cannot have memorized the training set. θ is fitted on augmented training images vs val generations, which bounds it in two ways (docs/02 §3.10). |  |
 
 **Two files per scored set, and only one of them is a result.** The per-image
 table (one row per image: every signal, the composite, the gates) is intermediate

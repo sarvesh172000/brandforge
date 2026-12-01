@@ -2,7 +2,7 @@ PY ?= .venv/bin/python
 BRAND ?= a
 SET ?=
 
-.PHONY: setup check-data prompts train select gen-eval score leakage fast-path boards rating-set rating-images rating-app calibrate loop loop-log spotcheck-set spotcheck-app spotcheck test-cert sign test lint gallery report resume-numbers
+.PHONY: setup check-data prompts train select gen-eval score leakage fast-path boards rating-set rating-images rating-app calibrate loop loop-log spotcheck-set spotcheck-app spotcheck test-cert sign neardup test lint gallery report resume-numbers
 
 setup:
 	python3.11 -m venv .venv && .venv/bin/pip install -e ".[dev]"
@@ -66,6 +66,9 @@ test-cert:          # throwaway C2PA signing credentials (offline, untrusted by 
 
 sign:
 	$(PY) -m brandforge.provenance.c2pa_sign --all
+
+neardup:            # memorization check: near-duplicate index over the training images
+	$(PY) -m brandforge.retrieval.index
 
 test:
 	$(PY) -m pytest -q

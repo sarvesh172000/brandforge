@@ -7,7 +7,7 @@ Brand-safe custom image generation for 2 **fictional** brands:
 - verify-and-regenerate loop (≤3 attempts) with GPU-seconds per accepted image
 - 4-step LCM-LoRA fast path
 - C2PA Content Credentials on every output
-- (stretch) SigLIP + FAISS brand-library index for near-duplicate/memorization checks
+- SigLIP + FAISS brand-library index for near-duplicate/memorization checks, with a base-model control
 
 Design: `docs/02_SYSTEM_DESIGN.md` · Plan: `docs/01_PROJECT_PLAN.md` · Metrics: `docs/04_EVALUATION.md` · APIs: `docs/06_API_REFERENCE.md`.
 
@@ -35,6 +35,7 @@ make calibrate        # fit weights/threshold on calib half, report agreement on
 make loop             # verify-and-regenerate on test prompts (GPU)
 make spotcheck-app    # human spot-check of accepted loop outputs
 make sign             # C2PA-sign outputs + verify
+make neardup          # memorization check: near-dup index + base-model control
 make test | make report | make resume-numbers
 ```
 
@@ -50,7 +51,7 @@ src/brandforge/
   eval/palette.py style.py align.py text.py safety.py composite.py
   loop/regenerate.py            verify-and-regenerate policy
   provenance/c2pa_sign.py       sign + read back
-  retrieval/index.py            (stretch) SigLIP + FAISS near-dup check
+  retrieval/index.py            SigLIP + FAISS near-dup / memorization check
   human/rating_app.py           Gradio rating UI; writes ratings CSV
   serve/api.py                  FastAPI /generate
   common/{stats,manifest}.py

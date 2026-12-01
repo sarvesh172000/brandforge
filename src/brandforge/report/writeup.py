@@ -200,7 +200,9 @@ def _results(results: Results, brands: Sequence[str], figures_dir: Path = FIGURE
     lines += _human_detail(results)
     lines += ["", "### 3.4 Provenance", ""]
     lines += _c2pa_detail(results)
-    lines += ["", "### 3.5 Gallery", ""]
+    lines += ["", "### 3.5 Memorisation", ""]
+    lines += _memorisation_detail(results)
+    lines += ["", "### 3.6 Gallery", ""]
     lines += _gallery_detail(brands, figures_dir)
     for warning in results.consistency_warnings():
         lines += ["", f"> **Caveat:** {warning}."]
@@ -286,6 +288,58 @@ def _c2pa_detail(results: Results) -> list[str]:
         "  development certificate by design, which is why this says no; §5 explains what that",
         "  does and does not cost.",
     ]
+
+
+def _counts(mapping) -> str:
+    """`{"a": 30, "b": 28}` as `a: 30, b: 28` -- a dict repr in prose is a leak."""
+    if not isinstance(mapping, dict) or not mapping:
+        return MISSING
+    return ", ".join(f"{k}: {v}" for k, v in sorted(mapping.items()))
+
+
+def _memorisation_detail(results: Results) -> list[str]:
+    """What the near-duplicate index found, and the base-model control."""
+    if not results.has("neardup"):
+        return [
+            ("Not measured yet (`make neardup`). The index is implemented "
+            "([docs/02](docs/02_SYSTEM_DESIGN.md) §3.10); it needs the training images, the val "
+            "generations it calibrates against, and the test sets.")
+        ]
+    calibration = results.get("neardup.calibration") or {}
+    lines = [
+        (f"- θ = {fmt_value(results.get('neardup.theta'), digits=4)}, fitted on val: precision "
+        f"{fmt_value(calibration.get('precision'), digits=2)}, recall "
+        f"{fmt_value(calibration.get('recall'), digits=2)}, AUROC "
+        f"{fmt_value(calibration.get('auroc'), digits=3)} over "
+        f"{calibration.get('n_positives', MISSING)} augmented training images against "
+        f"{calibration.get('n_negatives', MISSING)} val generations."),
+        (f"- Test generations flagged as near-duplicates of a training image: "
+        f"{fmt_ci(results.get('neardup.flagged_lora_macro'), scale=100, digits=1, unit='%')}."),
+        (f"- **Base-model control**, same θ: "
+        f"{fmt_ci(results.get('neardup.flagged_base_macro'), scale=100, digits=1, unit='%')}. Base "
+        "images were generated without the adapter, so they cannot have memorised anything; what "
+        "they trip is θ measuring \"looks like this brand\" rather than \"copies this image\"."),
+        (f"- Index: {results.get('neardup.backend', MISSING)}, over "
+        f"{_counts(results.get('neardup.n_train_images'))} training images."),
+    ]
+    top = results.get("neardup.top_matches")
+    if isinstance(top, list) and top:
+        worst = top[0]
+        lines.append(
+            f"- Closest pair found: `{worst.get('image')}` and training image "
+            f"`{worst.get('train_image')}` at {worst.get('similarity', 0):.3f} cosine. The ten "
+            "closest pairs are listed in `results/neardup.json` so they can be opened and looked "
+            "at; a flag rate cannot tell a copied composition from a shared backdrop."
+        )
+    lines += [
+        "",
+        ("Two bounds on this number. The positives θ was fitted against are *augmented* training "
+        "images — a crop, a flip, a brightness nudge — which are easier to catch than a model's "
+        "imperfect reconstruction, so the recall above is an upper bound. And the negatives are "
+        "val generations assumed not to be copies; if the LoRA does memorise, θ is pushed up and "
+        "the detector misses more than this says."),
+    ]
+    return lines
 
 
 def _gallery_detail(brands: Sequence[str], figures_dir: Path = FIGURES_DIR) -> list[str]:
@@ -381,11 +435,27 @@ def _limitations(results: Results) -> list[str]:
         "adapter; the pass-rate comparison is paired across prompts and seeds, but the speedup is",
         "not an average over brands.",
         "",
-        "**Memorisation is not measured.** The SigLIP + FAISS near-duplicate index that would check",
-        "whether a LoRA reproduces its training images is designed ([docs/02](docs/02_SYSTEM_DESIGN.md)",
-        "§3.10) and not built. Until it exists, the project cannot answer \"is this copying?\" — the",
-        "right answer in an interview is to name it as the next piece of work, not to wave at the",
-        "pass rate.",
+        *_memorisation_limitation(results),
+    ]
+
+
+def _memorisation_limitation(results: Results) -> list[str]:
+    if not results.has("neardup"):
+        return [
+            "**Memorisation is implemented but not measured.** The SigLIP + FAISS near-duplicate",
+            "index that checks whether a LoRA reproduces its training images is built",
+            "([docs/02](docs/02_SYSTEM_DESIGN.md) §3.10) and has never been run, because it needs",
+            "the training images and the generations. Until `make neardup` has run, this project",
+            "cannot answer \"is this copying?\" — and the honest answer to the question is the",
+            "command, not the architecture.",
+            "",
+        ]
+    return [
+        "**What the memorisation check does not cover.** §3.5 reports a flag rate at a θ fitted",
+        "against *augmented* training images, which are easier to detect than a real imperfect",
+        "reconstruction, and against negatives assumed not to be copies. The check catches",
+        "near-duplicates of the training set; it says nothing about reproducing something the base",
+        "model memorised, which no index over this brand's images can see.",
         "",
     ]
 

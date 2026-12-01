@@ -433,7 +433,7 @@ def targets_table(verdicts: Sequence[Verdict]) -> list[str]:
 def missing_report(results: Results, brands: Sequence[str]) -> list[tuple[str, str]]:
     """(result file, command) for every result the report wanted and did not find."""
     wanted: list[str] = ["kit_stats", "evaluator_agreement", "lora_vs_base_macro", "loop_macro",
-                         "spotcheck", "fast_path", "leakage", "c2pa"]
+                         "spotcheck", "fast_path", "leakage", "c2pa", "neardup"]
     for brand in brands:
         wanted += [f"lora_vs_base_{brand}", f"loop_{brand}"]
     have = set(results.names)

@@ -14,3 +14,4 @@ placeholders:
   LCM_PASS_DROP:       {file: fast_path, path: metrics.pass_drop_points, fmt: "{:.1f}"}
   LEAKAGE:             {file: leakage, path: metrics.leakage_macro, scale: 100, fmt: "{:.1f}"}
   C2PA_COVERAGE:       {file: c2pa, path: metrics.coverage, scale: 100, fmt: "{:.0f}"}
+  NEARDUP_FLAGGED:     {file: neardup, path: metrics.flagged_macro, scale: 100, fmt: "{:.1f}"}

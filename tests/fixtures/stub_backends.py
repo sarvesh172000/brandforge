@@ -37,6 +37,44 @@ class StubEmbedder:
         return np.asarray(out)
 
 
+class PerceptualEmbedder:
+    """Content-sensitive embeddings, for the near-duplicate tests.
+
+    `StubEmbedder` keys on mean colour, which cannot tell a crop of an image
+    from an unrelated image of the same brightness -- exactly the distinction a
+    memorization check is built on. This one is a chroma direction (the RGB
+    ratio, which a brightness change leaves alone and L2 normalization would
+    otherwise discard) plus a coarse intensity grid folded against its own
+    mirror, so it survives the crop, flip and brightness in `augment()` while
+    still separating images that look different.
+
+    It is a stand-in, not a model: paired with the hue-coded fixture images in
+    `neardup_world`, near-duplicates are near *by construction*. These tests
+    check the index, the threshold and the flag rates, not how well SigLIP
+    actually detects memorization -- that is what the calibration metrics
+    report at run time.
+    """
+
+    CHROMA_WEIGHT = 3.0
+
+    def __init__(self, grid: int = 2) -> None:
+        self.grid = grid
+        self.calls = 0
+
+    def __call__(self, images) -> np.ndarray:
+        self.calls += 1
+        out = []
+        for image in images:
+            rgb = np.asarray(image.convert("RGB"), dtype=np.float64) / 255.0
+            means = rgb.reshape(-1, 3).mean(axis=0)
+            chroma = means / max(means.sum(), 1e-9) - 1 / 3
+            cells = np.asarray(image.convert("L").resize((self.grid, self.grid)), dtype=np.float64) / 255.0
+            grid = np.concatenate([np.minimum(cells, cells[:, ::-1]).ravel(),
+                                   np.maximum(cells, cells[:, ::-1]).ravel()])
+            out.append(np.concatenate([chroma * self.CHROMA_WEIGHT, grid - grid.mean()]))
+        return np.asarray(out)
+
+
 class StubClipScorer:
     """Returns a fixed score per prompt, so alignment is predictable."""
 

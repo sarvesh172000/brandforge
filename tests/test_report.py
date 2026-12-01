@@ -223,6 +223,7 @@ def test_missing_report_names_the_command_for_each_gap(empty):
     assert gaps["c2pa"] == "make sign"
     assert gaps["evaluator_agreement"] == "make calibrate"
     assert gaps["fast_path"] == "make fast-path"
+    assert gaps["neardup"] == "make neardup"
     assert N.missing_report(N.Results.load("nope"), []) != []
 
 
@@ -372,7 +373,7 @@ def test_a_low_alpha_is_explained_rather_than_buried(tmp_path):
 def test_the_writeup_keeps_the_limitations_that_matter(full):
     text = writeup.render(full, BRANDS)
     for phrase in ("base weights are not", "development certificates", "signer_trusted: false",
-                   "Three raters", "Memorisation is not measured"):
+                   "Three raters", "What the memorisation check does not cover"):
         assert phrase in text
 
 
@@ -461,3 +462,25 @@ def test_the_writeup_is_a_pure_function_of_the_results(full):
     """Rebuilding must be byte-identical, so a diff means a number moved."""
     assert writeup.render(full, BRANDS) == writeup.render(full, BRANDS)
     assert build.results_md(full) == build.results_md(full)
+
+
+def test_the_writeup_reports_the_memorisation_check(full):
+    text = writeup.render(full, BRANDS)
+    assert "### 3.5 Memorisation" in text
+    assert "θ = 0.9312" in text
+    assert "1.5% [" in text                      # flagged, with its interval
+    assert "Base-model control" in text
+    assert "test_a_0042.png" in text
+    assert "upper bound" in text
+
+
+def test_the_writeup_says_the_memorisation_check_has_not_run(empty):
+    text = writeup.render(empty, BRANDS)
+    assert "Not measured yet (`make neardup`)" in text
+    assert "Memorisation is implemented but not measured" in text
+
+
+def test_a_dict_never_reaches_the_prose_as_a_dict(full):
+    text = writeup.render(full, BRANDS)
+    assert "a: 30, b: 30 training images" in text
+    assert "{'a'" not in text and '{"a"' not in text
