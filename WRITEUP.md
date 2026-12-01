@@ -260,6 +260,7 @@ make loop             # GPU; verify-and-regenerate over the test prompts
 make leakage fast-path
 make spotcheck-set && make spotcheck-app && make spotcheck
 make test-cert && make sign
+make neardup          # memorization check, with the base-model control
 make report           # RESULTS.md, the README table, the galleries, this file
 ```
 
