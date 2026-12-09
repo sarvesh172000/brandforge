@@ -3,6 +3,8 @@ name = "brandforge"
 version = "0.1.0"
 description = "Brand-safe custom image generation: per-brand SDXL LoRA, human-calibrated evaluator, regenerate loop, C2PA"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 # The base install is everything that runs without a GPU: the evaluator's
 # arithmetic, the loop's bookkeeping, C2PA, the report and the service. It is
 # enough for `make test` (4 skips) and for `make demo`.
@@ -32,7 +34,7 @@ gpu = [
 apps = ["gradio"]
 
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]   # >=77 for the PEP 639 SPDX license field
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]

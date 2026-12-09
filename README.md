@@ -12,6 +12,7 @@
   <img alt="Stack" src="https://img.shields.io/badge/SDXL%20%2B%20LoRA-diffusers-ee4c2c">
   <img alt="Provenance" src="https://img.shields.io/badge/provenance-C2PA-1b4ed8">
   <img alt="Results" src="https://img.shields.io/badge/measured%20results-none%20yet-lightgrey">
+  <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-8250df">
 </p>
 
 ---
@@ -378,3 +379,14 @@ done-checks.
   are listed in [docs/03](docs/03_DATA_AND_ENVIRONMENT.md) §2.
 
 </details>
+
+<br>
+
+## License
+
+[MIT](LICENSE) — the code in this repository. Copyright (c) 2026 Sarvesh Waghmare.
+
+Two things the MIT licence does **not** cover, because they are not mine to license:
+the **model weights** (SDXL is CreativeML Open RAIL++-M, with use-based restrictions —
+see [docs/03](docs/03_DATA_AND_ENVIRONMENT.md) §2), and the **brand-kit images**, which
+carry whatever licence their `provenance.csv` row records.
