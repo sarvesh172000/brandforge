@@ -3,16 +3,33 @@ name = "brandforge"
 version = "0.1.0"
 description = "Brand-safe custom image generation: per-brand SDXL LoRA, human-calibrated evaluator, regenerate loop, C2PA"
 requires-python = ">=3.11"
+# The base install is everything that runs without a GPU: the evaluator's
+# arithmetic, the loop's bookkeeping, C2PA, the report and the service. It is
+# enough for `make test` (4 skips) and for `make demo`.
 dependencies = [
-  "torch", "torchvision", "diffusers", "transformers", "accelerate", "peft", "datasets", "safetensors",
-  "bitsandbytes; platform_system == 'Linux'",   # --use_8bit_adam (configs/train.yaml); CUDA-only
-  "torchmetrics", "open_clip_torch", "easyocr", "scikit-image", "scikit-learn", "scipy", "krippendorff",
-  "c2pa-python", "cryptography", "faiss-cpu", "gradio", "fastapi", "uvicorn",
-  "pyyaml", "pillow", "imagehash", "pandas", "pyarrow", "numpy", "matplotlib", "pydantic>=2",
+  "pyyaml", "pillow", "pandas", "pyarrow", "numpy", "pydantic>=2",
+  "scikit-image",      # CIEDE2000 for the palette signal
+  "imagehash",         # duplicate detection in the brand kits
+  "scipy", "scikit-learn", "krippendorff",   # statistics: Spearman, logistic fit, AUROC, alpha
+  "c2pa-python", "cryptography",             # Content Credentials
+  "fastapi", "uvicorn",                      # the service
 ]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff", "httpx"]   # httpx: fastapi.testclient drives the app through it
+
+# The model stack. Needed to train, generate or score anything for real, which
+# is the GPU box; `make setup` installs it.
+gpu = [
+  "torch", "torchvision", "diffusers", "transformers", "accelerate", "peft",
+  "datasets", "safetensors", "torchmetrics",
+  "bitsandbytes; platform_system == 'Linux'",   # --use_8bit_adam (configs/train.yaml); CUDA-only
+  "easyocr",           # the text gate
+  "faiss-cpu",         # the near-dup index; index.py falls back to an exact numpy search without it
+]
+
+# The human-rating and spot-check UIs (T07, T11).
+apps = ["gradio"]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -20,6 +37,10 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+# The page the service serves at /; it has to ship with the package.
+"brandforge.serve" = ["web/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,10 +1,14 @@
 PY ?= .venv/bin/python
 BRAND ?= a
+PORT ?= 8000
 SET ?=
 
-.PHONY: setup check-data prompts train select gen-eval score leakage fast-path boards rating-set rating-images rating-app calibrate loop loop-log spotcheck-set spotcheck-app spotcheck test-cert sign neardup serve test lint gallery report resume-numbers
+.PHONY: setup setup-demo demo check-data prompts train select gen-eval score leakage fast-path boards rating-set rating-images rating-app calibrate loop loop-log spotcheck-set spotcheck-app spotcheck test-cert sign neardup serve test lint gallery report resume-numbers
 
-setup:
+setup:              # the GPU box: model stack, rating apps, everything
+	python3.11 -m venv .venv && .venv/bin/pip install -e ".[gpu,apps,dev]"
+
+setup-demo:         # a laptop: no torch, no diffusers; runs `make test` and `make demo`
 	python3.11 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 
 check-data:
@@ -69,6 +73,10 @@ sign:
 
 neardup:            # memorization check: near-duplicate index over the training images
 	$(PY) -m brandforge.retrieval.index
+
+demo:               # the service and its page with placeholder images -- no GPU, no weights
+	$(PY) -m brandforge.serve.demo --host 127.0.0.1 --port $(PORT) \
+	  $(if $(CERTS),--certs $(CERTS) --key $(KEY),)
 
 serve:              # (GPU) FastAPI service on 127.0.0.1:8000; CERTS=... KEY=... to sign
 	$(PY) -m brandforge.serve.api $(if $(CERTS),--certs $(CERTS) --key $(KEY),)

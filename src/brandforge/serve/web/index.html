@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrandForge</title>
+<!--
+  The page the service serves at /. No build step, no CDN: it is one file so it
+  works offline on the GPU box, and so reading it is the whole review.
+
+  It only ever calls the documented endpoints -- GET /health, GET /brands,
+  POST /generate, GET /images/{request_id} -- and it renders exactly what comes
+  back, including the parts that are unflattering: a rejected request, the fail
+  reasons per attempt, and whether the C2PA signer was trusted.
+-->
+<style>
+  :root {
+    --ink: #17191c; --muted: #5f666e; --line: #e2e5e9; --paper: #fbfbfa;
+    --card: #ffffff; --accent: #1b4ed8; --ok: #0f7a4a; --bad: #a3321e; --warn: #8a5a00;
+    --warn-bg: #fff6e0; --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #e8eaed; --muted: #9aa2ab; --line: #2c3137; --paper: #14161a;
+      --card: #1b1e23; --accent: #7aa2ff; --ok: #4cc38a; --bad: #f08a70; --warn: #e3b341;
+      --warn-bg: #2a2310;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 15px/1.5 ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  header { border-bottom: 1px solid var(--line); padding: 18px 24px; }
+  h1 { font-size: 19px; margin: 0; letter-spacing: -0.01em; }
+  h1 span { color: var(--muted); font-weight: 400; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .badge {
+    font: 500 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    border: 1px solid var(--line); border-radius: 999px; padding: 5px 9px; color: var(--muted);
+  }
+  .banner {
+    background: var(--warn-bg); color: var(--warn); border-bottom: 1px solid var(--line);
+    padding: 12px 24px; font-size: 13px;
+  }
+  .banner strong { color: var(--warn); }
+  main {
+    display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 24px;
+    padding: 24px; align-items: start; max-width: 1180px;
+  }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px;
+  }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 5px; }
+  label:first-child { margin-top: 0; }
+  .hint { font-weight: 400; color: var(--muted); }
+  textarea, select, input {
+    width: 100%; font: inherit; color: var(--ink); background: var(--paper);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+  }
+  textarea { min-height: 84px; resize: vertical; }
+  .row { display: flex; gap: 10px; }
+  .row > div { flex: 1; }
+  .swatches { display: flex; gap: 4px; margin-top: 8px; }
+  .swatch { width: 26px; height: 26px; border-radius: 5px; border: 1px solid var(--line); }
+  button {
+    margin-top: 18px; width: 100%; font: 600 15px/1 inherit; color: #fff;
+    background: var(--accent); border: 0; border-radius: 8px; padding: 12px; cursor: pointer;
+  }
+  button[disabled] { opacity: 0.55; cursor: progress; }
+  .empty { color: var(--muted); }
+  .verdict { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .verdict b { font-size: 17px; }
+  .accepted b { color: var(--ok); }
+  .rejected b { color: var(--bad); }
+  figure { margin: 16px 0 0; }
+  figure img {
+    width: 100%; max-width: 520px; border-radius: 8px; border: 1px solid var(--line);
+    display: block;
+  }
+  figcaption { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  td.num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+       margin: 24px 0 0; }
+  ol.attempts { list-style: none; margin: 10px 0 0; padding: 0; }
+  ol.attempts li {
+    border-left: 2px solid var(--line); padding: 0 0 14px 14px; position: relative;
+  }
+  ol.attempts li:last-child { padding-bottom: 0; }
+  ol.attempts li::before {
+    content: ""; position: absolute; left: -5px; top: 5px; width: 8px; height: 8px;
+    border-radius: 50%; background: var(--bad);
+  }
+  ol.attempts li.ok::before { background: var(--ok); }
+  .att-head { font-weight: 600; }
+  .att-meta { color: var(--muted); font-size: 13px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .error { color: var(--bad); white-space: pre-wrap; }
+  footer { color: var(--muted); font-size: 12px; padding: 0 24px 32px; max-width: 1180px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>BrandForge <span>&mdash; brand-safe generation with a verify-and-regenerate loop</span></h1>
+  <div class="badges" id="badges"><span class="badge">connecting&hellip;</span></div>
+</header>
+<div class="banner" id="banner" hidden></div>
+
+<main>
+  <form class="card" id="form">
+    <label for="brand">Brand</label>
+    <select id="brand"></select>
+    <div class="swatches" id="swatches"></div>
+    <div class="hint" id="trigger" style="margin-top:6px"></div>
+
+    <label for="prompt">Prompt <span class="hint">&mdash; the trigger is added for you</span></label>
+    <textarea id="prompt" maxlength="400" required
+      placeholder="a running shoe on wet asphalt, hard directional light"></textarea>
+
+    <label for="mode">Mode</label>
+    <select id="mode">
+      <option value="lora">lora &mdash; 30 steps</option>
+      <option value="lora_lcm">lora_lcm &mdash; 4-step LCM fast path</option>
+    </select>
+
+    <div class="row">
+      <div>
+        <label for="attempts">Max attempts</label>
+        <input id="attempts" type="number" min="1" max="5" value="3">
+      </div>
+      <div>
+        <label for="seed">Seed <span class="hint">optional</span></label>
+        <input id="seed" type="number" min="0" placeholder="random">
+      </div>
+    </div>
+
+    <button type="submit" id="go">Generate</button>
+  </form>
+
+  <section class="card" id="result">
+    <p class="empty">Send a request and the verdict, the scores and every attempt the loop made
+    will appear here.</p>
+  </section>
+</main>
+
+<footer id="foot"></footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (x, n = 3) => (x === null || x === undefined ? "&mdash;" : Number(x).toFixed(n));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+let brands = [];
+
+async function boot() {
+  try {
+    const health = await (await fetch("health")).json();
+    const badges = [
+      `status ${health.status}`,
+      `threshold ${fmt(health.threshold, 2)}`,
+      `c2pa ${health.c2pa ? "on" : "off"}`,
+      health.base_model ? `base ${health.base_model.split("/").pop()}` : null,
+    ].filter(Boolean);
+    if (health.demo) badges.unshift("DEMO MODE");
+    $("badges").innerHTML = badges.map((b) => `<span class="badge">${esc(b)}</span>`).join("");
+    if (health.demo && health.demo_note) {
+      $("banner").hidden = false;
+      $("banner").innerHTML = `<strong>Demo mode.</strong> ${esc(health.demo_note)}`;
+    }
+    $("foot").innerHTML = health.demo
+      ? "Nothing on this page is a measurement of the system. Real numbers come from "
+        + "<code>make loop</code> and land in <code>RESULTS.md</code>."
+      : "Scores are the frozen evaluator's own. Human agreement and the blind spot-check are in "
+        + "<code>WRITEUP.md</code>.";
+
+    brands = await (await fetch("brands")).json();
+    $("brand").innerHTML = brands
+      .map((b) => `<option value="${esc(b.id)}">${esc(b.display_name || b.id)}</option>`)
+      .join("");
+    showBrand();
+  } catch (err) {
+    $("badges").innerHTML = `<span class="badge">service unreachable</span>`;
+    $("result").innerHTML = `<p class="error">Could not reach the service: ${esc(err)}</p>`;
+  }
+}
+
+function showBrand() {
+  const brand = brands.find((b) => b.id === $("brand").value);
+  if (!brand) return;
+  $("swatches").innerHTML = (brand.palette || [])
+    .map((hex) => `<div class="swatch" style="background:${esc(hex)}" title="${esc(hex)}"></div>`)
+    .join("");
+  $("trigger").innerHTML = brand.trigger ? `trigger <code>${esc(brand.trigger)}</code>` : "";
+}
+
+function scoreRows(scores) {
+  if (!scores) return "";
+  const rows = [
+    ["palette", scores.palette],
+    ["style", scores.style],
+    ["CLIPScore", scores.clipscore],
+    ["CLIPScore / base median", scores.clipscore_norm],
+    ["composite", scores.composite],
+    ["threshold", scores.threshold],
+  ]
+    .map(([k, v]) => `<tr><th>${k}</th><td class="num">${fmt(v)}</td></tr>`)
+    .join("");
+  const gate = (ok) => (ok ? "ok" : "failed");
+  return `<table>
+    <tr><th>signal</th><th style="text-align:right">value</th></tr>
+    ${rows}
+    <tr><th>text gate</th><td class="num">${gate(scores.text_ok)}</td></tr>
+    <tr><th>NSFW gate</th><td class="num">${gate(scores.safe_ok)}</td></tr>
+  </table>`;
+}
+
+function attemptList(log) {
+  return `<ol class="attempts">${log
+    .map((a) => {
+      const reasons = a.fail_reasons && a.fail_reasons.length
+        ? `failed on ${a.fail_reasons.map(esc).join(", ")}`
+        : "passed";
+      return `<li class="${a.passed ? "ok" : ""}">
+        <div class="att-head">Attempt ${a.attempt} &mdash; ${reasons}</div>
+        <div class="att-meta">seed ${a.seed}, LoRA weight ${fmt(a.adapter_weight, 2)},
+          composite ${fmt(a.scores && a.scores.composite)},
+          ${fmt(a.gpu_s, 2)}s generate + ${fmt(a.eval_s, 2)}s evaluate</div>
+        ${a.next_fix ? `<div class="att-meta">next: ${esc(a.next_fix)}</div>` : ""}
+      </li>`;
+    })
+    .join("")}</ol>`;
+}
+
+function render(res) {
+  const verdict = res.accepted
+    ? `<div class="verdict accepted"><b>Accepted</b>
+         <span class="att-meta">on attempt ${res.attempts} of ${res.attempt_log.length}</span></div>`
+    : `<div class="verdict rejected"><b>Not accepted</b>
+         <span class="att-meta">${res.attempt_log.length} attempt(s); no image is delivered,
+         the closest one is kept for inspection</span></div>`;
+
+  const provenance = res.c2pa
+    ? `C2PA credential written and read back${res.c2pa_note ? ` &mdash; ${esc(res.c2pa_note)}` : ""}`
+    : `no C2PA credential${res.c2pa_note ? ` &mdash; ${esc(res.c2pa_note)}` : ""}`;
+
+  $("result").innerHTML = `
+    ${verdict}
+    <div class="att-meta" style="margin-top:6px">
+      <code>${esc(res.request_id)}</code> &middot; ${esc(res.brand_id)} &middot; ${esc(res.mode)}
+      &middot; seed ${res.seed} &middot; ${fmt(res.generation_seconds, 2)}s generating,
+      ${fmt(res.evaluation_seconds, 2)}s evaluating
+    </div>
+    <figure>
+      <img src="images/${encodeURIComponent(res.request_id)}" alt="the image this request produced">
+      <figcaption>${res.accepted ? "Delivered" : "Best attempt, not delivered"} &middot;
+        ${provenance}</figcaption>
+    </figure>
+    ${scoreRows(res.scores)}
+    <h2>What the loop did</h2>
+    ${attemptList(res.attempt_log)}
+    ${res.demo && res.demo_note ? `<h2>Demo</h2><p class="att-meta">${esc(res.demo_note)}</p>` : ""}
+  `;
+}
+
+$("brand").addEventListener("change", showBrand);
+
+$("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const body = {
+    brand_id: $("brand").value,
+    prompt: $("prompt").value,
+    mode: $("mode").value,
+    max_attempts: Number($("attempts").value),
+  };
+  if ($("seed").value !== "") body.seed = Number($("seed").value);
+
+  $("go").disabled = true;
+  $("go").textContent = "Running the loop…";
+  $("result").innerHTML = `<p class="empty">Generating, then evaluating, then deciding whether to
+    try again. Up to ${body.max_attempts} attempts.</p>`;
+  try {
+    const response = await fetch("generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+      $("result").innerHTML = `<p class="error">${response.status}: ${esc(
+        typeof payload.detail === "string" ? payload.detail : JSON.stringify(payload.detail, null, 2)
+      )}</p>`;
+    } else {
+      render(payload);
+    }
+  } catch (err) {
+    $("result").innerHTML = `<p class="error">Request failed: ${esc(err)}</p>`;
+  } finally {
+    $("go").disabled = false;
+    $("go").textContent = "Generate";
+  }
+});
+
+boot();
+</script>
+</body>
+</html>

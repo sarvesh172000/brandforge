@@ -140,6 +140,10 @@ How this is implemented (`brandforge.serve.api`):
 - `extra="forbid"` on the request model, so a client that misspells `max_attempts` gets a 422 rather than three attempts it did not ask for. `mode` accepts `lora` and `lora_lcm` only: `base` is a research baseline with no adapter, where the loop's style fix would raise a weight nothing reads.
 - The response echoes the seed it used, and seeds are consecutive from it, so a caller can reproduce a result exactly — the only way a bug report about a generated image can be acted on.
 
+**The page (`serve/web/index.html`).** One file, no build step and no CDN, served at `/` and backed by `GET /images/{request_id}`. It renders the parts a demo usually hides: every attempt with its fail reasons and the fix the policy chose, the composite against the threshold, and whether the C2PA signer was trusted. A request that was never accepted shows the flagged attempt labelled as not delivered. A test checks every field the page reads against the response models, so the page cannot drift from the API in silence.
+
+**Demo mode (`serve/demo.py`), for seeing it without a GPU.** The same service, the same loop, the same signing and the same page, with `DemoPipe` drawing palette placeholders instead of SDXL generating images, and a stand-in evaluator: palette is measured for real on those placeholders, style and CLIPScore are deterministic functions of the seed and the adapter weight (so the style fix visibly works), and the OCR and NSFW gates are not run. Its threshold and weights live in memory and are never written to `results/evaluator_params.json` — calibration is the only thing allowed to write that file. Every response carries `demo: true` with a sentence saying what is not real, the page shows a banner, and no number from it can reach `results/`. `make demo`.
+
 ### 3.12 Report (`report/*.py`)
 `make report` is the only writer of `RESULTS.md`, the README results block, `figures/gallery_<brand>.png` and `WRITEUP.md`, and it writes all four from `results/*.json`.
 

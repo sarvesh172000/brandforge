@@ -68,6 +68,8 @@ def test_health_reports_what_the_service_can_actually_do(client):
         "status": "ok", "brands": ["a", "b"], "calibrated": True,
         "threshold": TEST_PARAMS.threshold, "c2pa": False,
         "base_model": "stabilityai/stable-diffusion-xl-base-1.0",
+        # A real service says so: only `brandforge.serve.demo` sets this.
+        "demo": False, "demo_note": None,
     }
 
 

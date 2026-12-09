@@ -27,6 +27,7 @@ which adapter is active, and the loser would be served another brand's style.
 from __future__ import annotations
 
 import json
+import re
 import secrets
 import threading
 import uuid
@@ -55,8 +56,12 @@ from brandforge.provenance.c2pa_sign import (
 
 SERVE_DIR = Path("runs/serve")
 LORA_DIR = Path("runs")
+WEB_DIR = Path(__file__).parent / "web"
 MAX_PROMPT_CHARS = 400
 MAX_ATTEMPTS_LIMIT = 5
+#: `req_` + 12 hex, as `generate()` mints them. The image route accepts nothing
+#: else, so a request id can never be read as a path.
+REQUEST_ID_PATTERN = re.compile(r"^req_[0-9a-f]{12}$")
 
 #: `base` is a research baseline, not a product mode: it has no adapter, so the
 #: style fix in the loop would raise an adapter weight that nothing reads.
@@ -130,6 +135,11 @@ class GenerateResponse(BaseModel):
     signed_path: str | None = None
     c2pa_note: str | None = None
     attempt_log: list[AttemptView]
+    #: True when the images are placeholders and the evaluator is the stand-in
+    #: (see brandforge.serve.demo). Never omitted, so a caller cannot mistake a
+    #: demo response for a measurement.
+    demo: bool = False
+    demo_note: str | None = None
 
 
 class BrandView(BaseModel):
@@ -148,6 +158,8 @@ class Health(BaseModel):
     threshold: float
     c2pa: bool
     base_model: str | None
+    demo: bool = False
+    demo_note: str | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -185,6 +197,8 @@ class Service:
     serve_dir: Path = SERVE_DIR
     signer: Signer | None = None
     lock: threading.Lock = field(default_factory=threading.Lock)
+    #: Set only by `brandforge.serve.demo`. Every response says so.
+    demo: bool = False
 
     @classmethod
     def load(
@@ -236,6 +250,15 @@ class Service:
             for kit in (self.kits[b] for b in sorted(self.kits))
         ]
 
+    @property
+    def demo_note(self) -> str | None:
+        """What is not real about a demo response, in one sentence."""
+        if not self.demo:
+            return None
+        from brandforge.serve.demo import DEMO_NOTE
+
+        return DEMO_NOTE
+
     def health(self) -> Health:
         return Health(
             status="ok",
@@ -244,6 +267,8 @@ class Service:
             threshold=self.params.threshold,
             c2pa=self.signer is not None,
             base_model=(self.config.get("models") or {}).get("sdxl"),
+            demo=self.demo,
+            demo_note=self.demo_note,
         )
 
     def generate(self, request: GenerateRequest) -> GenerateResponse:
@@ -309,6 +334,8 @@ class Service:
             c2pa=c2pa,
             signed_path=signed_path,
             c2pa_note=note,
+            demo=self.demo,
+            demo_note=self.demo_note,
             attempt_log=[
                 AttemptView(
                     attempt=r.attempt, seed=r.seed, adapter_weight=r.adapter_weight,
@@ -351,6 +378,22 @@ class Service:
         return True, str(destination), note
 
 
+def delivered_image(serve_dir: Path, request_id: str) -> Path | None:
+    """The image for one request: the accepted one, else its last attempt.
+
+    `request_id` is matched against `REQUEST_ID_PATTERN` before it touches the
+    filesystem, so the route cannot be walked out of `serve_dir`.
+    """
+    if not REQUEST_ID_PATTERN.match(request_id):
+        return None
+    out_dir = Path(serve_dir) / request_id
+    accepted = out_dir / ACCEPTED_DIR / f"{request_id}.png"
+    if accepted.exists():
+        return accepted
+    attempts = sorted(out_dir.glob("attempt*/*.png"))
+    return attempts[-1] if attempts else None
+
+
 def _write_request(
     out_dir: Path,
     request_id: str,
@@ -385,8 +428,10 @@ def _write_request(
 # App
 
 
-def create_app(service: Service):
+def create_app(service: Service, *, web_dir: Path = WEB_DIR):
+    """The three JSON endpoints, the image route, and the page that drives them."""
     from fastapi import FastAPI, HTTPException
+    from fastapi.responses import FileResponse
 
     app = FastAPI(
         title="BrandForge",
@@ -413,6 +458,22 @@ def create_app(service: Service):
                 detail=f"unknown brand {request.brand_id!r}; this service serves "
                        f"{sorted(service.kits)}",
             ) from None
+
+    @app.get("/images/{request_id}")
+    def image(request_id: str) -> FileResponse:
+        """The delivered image, so a browser can show what the loop returned."""
+        path = delivered_image(service.serve_dir, request_id)
+        if path is None:
+            raise HTTPException(status_code=404, detail=f"no image for {request_id!r}")
+        return FileResponse(path, media_type="image/png")
+
+    # Mounted last so it cannot shadow the routes above: FastAPI matches
+    # registered routes before a mount, and this one is at the root.
+    web_dir = Path(web_dir)
+    if web_dir.is_dir():
+        from fastapi.staticfiles import StaticFiles
+
+        app.mount("/", StaticFiles(directory=str(web_dir), html=True), name="web")
 
     return app
 

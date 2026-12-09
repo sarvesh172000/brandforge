@@ -7,7 +7,7 @@
 - few-step inference via LCM-LoRA
 - C2PA Content Credentials on every output
 - a near-duplicate index over the training images, so "is the LoRA copying?" has a number
-- a FastAPI service that runs one request through that same loop
+- a FastAPI service that runs one request through that same loop, with a page to drive it
 
 It mirrors what Firefly Enterprise / Foundry sells: custom models trained on IP the customer owns, with brand safety and provenance.
 
@@ -15,9 +15,10 @@ It mirrors what Firefly Enterprise / Foundry sells: custom models trained on IP 
 
 **Build complete. Nothing has been run.** Every ticket in
 [docs/05](docs/05_TASKS_FOR_CLAUDE_CODE.md) is implemented and tested — T00 through T13, plus
-both stretch items, the memorization index and the service. 627 tests pass; 4 skip because they
-need EasyOCR, torch or Gradio, which live on the GPU box. Every module that needs model weights
-or a GPU takes its backend by injection, so the suite runs on a laptop with neither.
+both stretch items, the memorization index and the service. 655 tests pass; 5 skip on a laptop
+because they need EasyOCR, torch, Gradio or faiss, which live on the GPU box. Every module that
+needs model weights or a GPU takes its backend by injection, so the suite runs on a laptop with
+neither.
 
 | Piece | Code | Run by |
 |---|---|---|
@@ -35,7 +36,9 @@ or a GPU takes its backend by injection, so the suite runs on a laptop with neit
 | Blind human spot-check of delivered images | [human/spotcheck.py](src/brandforge/human/spotcheck.py) | `make spotcheck` |
 | C2PA signing, read-back, and a deliberate tamper check | [provenance/c2pa_sign.py](src/brandforge/provenance/c2pa_sign.py) | `make sign` |
 | Memorization check: SigLIP index + base-model control | [retrieval/index.py](src/brandforge/retrieval/index.py) | `make neardup` |
-| HTTP service, one request through that same loop | [serve/api.py](src/brandforge/serve/api.py) | `make serve` |
+| HTTP service, one request through the same loop | [serve/api.py](src/brandforge/serve/api.py) | `make serve` |
+| The page it serves at `/` | [serve/web/index.html](src/brandforge/serve/web/index.html) | `make serve`, `make demo` |
+| Demo mode: all of the above without a GPU | [serve/demo.py](src/brandforge/serve/demo.py) | `make demo` |
 | Tables, galleries, write-up, resume numbers | [report/](src/brandforge/report/) | `make report`, `make resume-numbers` |
 
 What is left is not code. Three things are needed and none of them can be written: the two
@@ -47,6 +50,34 @@ Every metric in this README, in `RESULTS.md` and in [WRITEUP.md](WRITEUP.md) is 
 experiment has produced, with the command that would produce it. Numbers are never typed in by
 hand. The tables below are real output — this is what the project looks like before anything
 has been run.
+
+## Seeing it run
+
+Nothing here needs a GPU:
+
+```bash
+make setup-demo     # python3.11 venv, no torch and no diffusers (~1 min)
+make test           # 655 pass, 5 skip without the model stack
+make demo           # http://127.0.0.1:8000
+```
+
+That opens the real service — the same `POST /generate`, the same
+`loop.regenerate.run_brand`, the same C2PA signing — with a page that shows every attempt the
+loop made, the fail reason for each, the fix the policy chose, the composite against the
+threshold, and whether the signer was trusted. Add `CERTS=certs/es256_certs.pem
+KEY=certs/es256_private.key` (after `make test-cert`) to get real Content Credentials on the
+output.
+
+**What is not real in demo mode**, said in the response and on the page: the images are palette
+placeholders rather than generations, `style` and `clipscore` are deterministic functions of
+the seed instead of model outputs, and the OCR and NSFW gates do not run. `palette` *is*
+measured, by the real signal, on the placeholder. Every response carries `demo: true`, the
+demo's threshold lives in memory and can never be written to `results/evaluator_params.json`,
+and no number it produces can reach `results/`. It exists so the API and the loop can be seen
+before the brand kits and a GPU exist — not to stand in for a measurement.
+
+With a GPU, real weights and a calibrated evaluator, `make serve` is the same thing with SDXL
+behind it and no demo flag.
 
 <!-- BEGIN GENERATED: results -->
 <!-- Written by `make report` from results/*.json. Do not edit by hand (hard rule 6). -->
@@ -115,9 +146,14 @@ Evaluator agreement: Spearman ρ = — on the heldout half (n = —), AUROC = �
 ## Getting started
 
 ```bash
-make setup          # python3.11 venv + editable install
+make setup          # the GPU box: model stack, rating apps, everything
+make setup-demo     # a laptop: the same code without torch, diffusers, EasyOCR or Gradio
 make test           # must be green before anything else
 ```
+
+`make setup` installs the `gpu` and `apps` extras on top of the base install; `make setup-demo`
+installs only the base, which is enough for the whole test suite and for `make demo`. Training,
+generation and the five real signals need the first; everything else runs on either.
 
 **Before any generation work, build the two brand kits** ([docs/03](docs/03_DATA_AND_ENVIRONMENT.md) §3).
 That step is manual, it is the slowest part of the project, and nothing downstream is valid

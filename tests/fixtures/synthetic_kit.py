@@ -58,6 +58,8 @@ def build_kit(
     side: int = SIDE,
     slot_size: int = 2,
     captions: list[str] | None = None,
+    palette: list[dict] | None = None,
+    palette_words: list[str] | None = None,
 ) -> Path:
     """Write a complete, valid kit at `root/brands/<brand_id>/`. Returns its path."""
     brand_dir = root / "brands" / brand_id
@@ -74,8 +76,8 @@ def build_kit(
                 "display_name": display_name,
                 "trigger": trigger,
                 "industry": "retail_footwear",
-                "palette": PALETTE,
-                "palette_words": PALETTE_WORDS,
+                "palette": palette or PALETTE,
+                "palette_words": palette_words or PALETTE_WORDS,
                 "imagery_rules": ["product close-ups", "hard directional light"],
                 "negative_rules": ["no text", "no logos", "no faces"],
                 "default_negative_prompt": "text, watermark, logo, letters, blurry",

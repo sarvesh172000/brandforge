@@ -9,16 +9,21 @@
 
 Record the actual GPU price in `configs/default.yaml → gpu_usd_per_hour`.
 
-## 2. Environment (one env is fine for this project)
+## 2. Environment (two installs, one dependency list)
+`pyproject.toml` splits the dependencies where the hardware splits them:
+
+| Install | Command | What it gets you |
+|---|---|---|
+| base | `make setup-demo` | the whole test suite (5 skips), `make report`, `make sign`, `make neardup` on the numpy path, and `make demo` |
+| + `gpu`, `apps` | `make setup` | training, generation, the five real signals, the rating apps — the GPU box |
+
 ```bash
-python3.11 -m venv .venv && . .venv/bin/activate
-pip install torch torchvision                       # CUDA build for your GPU
-pip install diffusers transformers accelerate peft datasets bitsandbytes safetensors
-pip install open_clip_torch torchmetrics easyocr scikit-image scikit-learn scipy krippendorff
-pip install c2pa-python cryptography faiss-cpu gradio fastapi uvicorn pyyaml pillow imagehash pandas matplotlib pytest ruff
+make setup          # python3.11 -m venv .venv && pip install -e ".[gpu,apps,dev]"
+make setup-demo     # python3.11 -m venv .venv && pip install -e ".[dev]"
 pip freeze > requirements.lock      # commit; don't upgrade mid-project
 ```
-`bitsandbytes` is declared in `pyproject.toml` behind a `platform_system == "Linux"` marker, because `--use_8bit_adam` (set in `configs/train.yaml`) needs it on the GPU box but it has no macOS build. `make setup` on a laptop therefore installs everything except 8-bit Adam, which is fine: training only ever runs on the GPU machine.
+Install the CUDA build of torch first on the GPU box if the default wheel is not the one you want.
+`bitsandbytes` is declared behind a `platform_system == "Linux"` marker, because `--use_8bit_adam` (set in `configs/train.yaml`) needs it on the GPU box but it has no macOS build. `faiss-cpu` sits in the `gpu` extra for the same kind of reason: it has no wheel everywhere, and `retrieval/index.py` falls back to an exact numpy search that is equivalent rather than approximate.
 Download models once:
 ```bash
 huggingface-cli download stabilityai/stable-diffusion-xl-base-1.0 --include "*.json" "*.txt" "*fp16.safetensors" "tokenizer*/*"

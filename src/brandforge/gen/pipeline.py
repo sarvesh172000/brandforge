@@ -223,6 +223,7 @@ class SdxlGenerator:
         config: dict | None = None,
         brands_dir: Path = BRANDS_DIR,
         lora_dir: Path = LORA_DIR,
+        kits: dict[str, Any] | None = None,
         device: str = "cuda",
         sync: Callable[[], None] = cuda_sync,
         clock: Callable[[], float] = time.perf_counter,
@@ -230,6 +231,11 @@ class SdxlGenerator:
     ) -> None:
         self.config = config or {}
         self.brands_dir = Path(brands_dir)
+        # Injected kits win over a read from disk, and a read is cached. One
+        # fewer YAML parse per batch, and a caller that already holds validated
+        # kits -- the loop, the service -- does not hand this class a path and
+        # hope it loads the same thing.
+        self.kits: dict[str, Any] = dict(kits or {})
         self.lora_dir = Path(lora_dir)
         self.device = device
         self._sync = sync
@@ -341,7 +347,7 @@ class SdxlGenerator:
             adapter_weight=adapter_weight, cfg=cfg, adapter_name=adapter_name,
         )
         self.apply_mode(settings)
-        kit = load_kit(brand, self.brands_dir)
+        kit = self.kit(brand)
 
         results: list[GenResult] = []
         for batch in chunked(list(records), self.batch_size):
@@ -385,6 +391,14 @@ class SdxlGenerator:
                     )
                 )
         return results
+
+    def kit(self, brand: str) -> Any:
+        """The brand kit, injected or loaded once from `brands_dir`."""
+        kit = self.kits.get(brand)
+        if kit is None:
+            kit = load_kit(brand, self.brands_dir)
+            self.kits[brand] = kit
+        return kit
 
     @staticmethod
     def _seed_of(record: dict, seed_index: int) -> int:
